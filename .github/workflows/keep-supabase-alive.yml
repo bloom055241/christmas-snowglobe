@@ -1,0 +1,17 @@
+name: Keep Supabase Alive
+
+on:
+  schedule:
+    # Run every 5 days so the free Supabase database never pauses due to inactivity
+    - cron: '0 3 */5 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase shared_cards endpoint
+        run: |
+          curl -sfS "https://qfpunlbmndlutyzroxdr.supabase.co/rest/v1/shared_cards?select=id&limit=1" \
+            -H "apikey: sb_publishable_CrD-vpy8lDzL29kUU_Gd9Q_R7AR2KOJ" \
+            -H "Authorization: Bearer sb_publishable_CrD-vpy8lDzL29kUU_Gd9Q_R7AR2KOJ"
