@@ -58,6 +58,7 @@ export interface SceneCallbacks {
   onClockChimed?: () => void;
   onFoxPetted?: () => void;
   onTelescopeAimed?: () => void;
+  onSkyStarWished?: () => void;
   onSnowStirred?: () => void;
   onHoverTarget?: (pickType: PickType | null) => void;
   onFirstInteraction?: () => void;
@@ -138,6 +139,13 @@ export class SnowGlobeApp {
   private introClock = 0;
   private introStartPos = new THREE.Vector3();
   private introEndPos = new THREE.Vector3();
+
+  // Frosted-Window drawing focus camera glide (smoothly frames live aurora outside the panoramic window!)
+  private frostFocusActive = false;
+  private frostBlend = 0;
+  private frostSavedPos = new THREE.Vector3();
+  private frostSavedTarget = new THREE.Vector3();
+  private frostSavedFov = 58;
 
   private callbacks: SceneCallbacks;
   private boundResize: () => void;
@@ -686,6 +694,43 @@ export class SnowGlobeApp {
     this.applyInteriorMix(this.interiorMix);
   }
 
+  public getMood(): AmbientMood {
+    return this.activeMood;
+  }
+
+  public summonSleigh(): void {
+    this.markInteracted();
+    this.outdoorEnv.summonSleigh();
+  }
+
+  public spawnShootingStar(): void {
+    this.markInteracted();
+    this.outdoorEnv.spawnShootingStar();
+  }
+
+  public launchFireworksShow(grand = true): void {
+    this.markInteracted();
+    this.outdoorEnv.launchFireworksShow(grand);
+  }
+
+  public setFrostWindowFocus(active: boolean): void {
+    if (this.activeRealm !== 'indoor' || this.flightActive) {
+      this.frostFocusActive = false;
+      this.frostBlend = 0;
+      return;
+    }
+    if (active && !this.frostFocusActive) {
+      this.frostSavedPos.copy(this.camera.position);
+      this.frostSavedTarget.copy(this.controls.target);
+      this.frostSavedFov = this.camera.fov;
+      this.frostFocusActive = true;
+      this.controls.enabled = false;
+    } else if (!active && this.frostFocusActive) {
+      this.frostFocusActive = false;
+      this.controls.enabled = true;
+    }
+  }
+
   public setMusicPlaying(playing: boolean): void {
     this.musicPlaying = playing;
   }
@@ -882,7 +927,19 @@ export class SnowGlobeApp {
     this.setPointerNDC(e);
     this.raycaster.setFromCamera(this.pointer, this.camera);
     const hit = this.resolveBestHit(this.raycaster.intersectObjects(this.getActivePickables(), false));
-    if (!hit) return;
+    if (!hit) {
+      // Clicking open starry aurora sky outdoors launches a luminous wishing shooting star!
+      if (
+        this.activeRealm === 'outdoor' &&
+        !this.isWishMode &&
+        this.raycaster.ray.direction.y > -0.05
+      ) {
+        this.markInteracted();
+        this.outdoorEnv.spawnShootingStar(this.raycaster.ray.direction);
+        this.callbacks.onSkyStarWished?.();
+      }
+      return;
+    }
 
     const pickType = hit.object.userData?.pickType as PickType | undefined;
 
@@ -996,6 +1053,8 @@ export class SnowGlobeApp {
       this.markInteracted();
       this.indoorCabin.aimTelescope();
       this.outdoorEnv.setAuroraBoost(2.0);
+      this.outdoorEnv.summonSleigh();
+      this.outdoorEnv.spawnShootingStar();
       this.callbacks.onTelescopeAimed?.();
       return;
     }
@@ -1102,6 +1161,8 @@ export class SnowGlobeApp {
 
       if (rawT >= 1) {
         this.flightActive = false;
+        this.frostFocusActive = false;
+        this.frostBlend = 0;
         this.activeRealm = this.flightTargetRealm;
         this.village.setDoorOpen(this.activeRealm === 'indoor' ? 1 : 0);
         this.glassDome.setOpacityFactor(this.activeRealm === 'indoor' ? 0 : 1);
@@ -1110,6 +1171,27 @@ export class SnowGlobeApp {
         this.controls.enabled = true;
         this.controls.update();
         this.callbacks.onRealmChanged?.(this.activeRealm);
+      }
+    } else if (this.activeRealm === 'indoor' && (this.frostFocusActive || this.frostBlend > 0.004)) {
+      const targetBlend = this.frostFocusActive ? 1 : 0;
+      this.frostBlend += (targetBlend - this.frostBlend) * Math.min(1, dt * 6.5);
+      if (!this.frostFocusActive && this.frostBlend < 0.01) {
+        this.frostBlend = 0;
+        this.camera.position.copy(this.frostSavedPos);
+        this.controls.target.copy(this.frostSavedTarget);
+        this.camera.fov = this.frostSavedFov;
+        this.camera.updateProjectionMatrix();
+        this.controls.update();
+      } else {
+        // Place camera just past the 3D window glass pane (backZ = -5.45) so live aurora, stars, snow & sleigh
+        // fill the frosted drawing canvas cleanly without double mullions!
+        const winCamPos = this.indoorLocalToWorld(new THREE.Vector3(3.35, 2.58, -5.62));
+        const winCamTarget = this.indoorLocalToWorld(new THREE.Vector3(3.35, 2.95, -14.0));
+        this.camera.position.lerpVectors(this.frostSavedPos, winCamPos, this.frostBlend);
+        this.controls.target.lerpVectors(this.frostSavedTarget, winCamTarget, this.frostBlend);
+        this.camera.fov = THREE.MathUtils.lerp(this.frostSavedFov, 54, this.frostBlend);
+        this.camera.updateProjectionMatrix();
+        this.camera.lookAt(this.controls.target);
       }
     } else {
       this.controls.update(dt);

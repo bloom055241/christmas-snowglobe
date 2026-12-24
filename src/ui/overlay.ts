@@ -1,5 +1,5 @@
 import { TRANSLATIONS, type Locale } from '../i18n/translations';
-import type { CardState, OrnamentColorId, SceneRealm, SongId } from '../state/cardState';
+import type { AmbientMood, CardState, OrnamentColorId, SceneRealm, SongId } from '../state/cardState';
 
 export interface OverlayHandlers {
   onEnvelopeOpened?: () => void;
@@ -15,6 +15,10 @@ export interface OverlayHandlers {
   onImportAudioFiles: (files: FileList) => void;
   onOpenLetter: () => void;
   onOpenShare: () => void;
+  onOpenHunt: () => void;
+  onSelectMood: (mood: AmbientMood) => void;
+  onSummonSleigh: () => void;
+  onOpenFrostWindow: () => void;
   onToggleLanguage: () => void;
 }
 
@@ -24,6 +28,7 @@ export interface OverlayController {
   showOpeningVeil: (state: CardState) => void;
   dismissOpeningVeil: () => void;
   setRealmUI: (realm: SceneRealm) => void;
+  setMoodUI: (mood: AmbientMood) => void;
   setMusicUI: (playing: boolean, song: SongId, originalCheck: (s: SongId) => boolean) => void;
   setWishModeUI: (enabled: boolean) => void;
   setWishCount: (count: number) => void;
@@ -52,17 +57,25 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
   const openingLangBtn = document.getElementById('opening-lang-btn')!;
 
   const topBar = document.getElementById('top-bar')!;
+  const ambientQuickbar = document.getElementById('ambient-quickbar')!;
   const bottomDockWrap = document.getElementById('bottom-dock-wrap')!;
   const hudBrandTitle = document.getElementById('hud-brand-title')!;
   const hudDedication = document.getElementById('hud-dedication')!;
   const brandCardTrigger = document.getElementById('brand-card-trigger')!;
   const hudLangBtn = document.getElementById('hud-lang-btn')!;
+  const hudHuntBtn = document.getElementById('hud-hunt-btn')!;
   const hudCardBtn = document.getElementById('hud-card-btn')!;
   const hudCardLabel = document.getElementById('hud-card-label')!;
   const hudShareBtn = document.getElementById('hud-share-btn')!;
   const hudShareLabel = document.getElementById('hud-share-label')!;
   const motionShakeBtn = document.getElementById('motion-shake-btn')!;
   const motionShakeLabel = document.getElementById('motion-shake-label')!;
+  const moodPillGroup = document.getElementById('mood-pill-group')!;
+  const moodDotBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.mood-dot-btn'));
+  const sleighQuickBtn = document.getElementById('sleigh-quick-btn')!;
+  const sleighQuickLabel = document.getElementById('sleigh-quick-label')!;
+  const frostQuickBtn = document.getElementById('frost-quick-btn')!;
+  const frostQuickLabel = document.getElementById('frost-quick-label')!;
 
   const sceneHint = document.getElementById('scene-hint')!;
   const snowTray = document.getElementById('snow-tray')!;
@@ -163,14 +176,26 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
       realmIconIndoor.setAttribute('hidden', '');
       realmIconOutdoor.removeAttribute('hidden');
       snowTray.hidden = true;
+      sleighQuickBtn.hidden = true;
+      frostQuickBtn.hidden = false;
       defaultHintText = t.defaultHintIndoor;
     } else {
       realmToggleLabel.textContent = t.stepInside;
       realmIconOutdoor.setAttribute('hidden', '');
       realmIconIndoor.removeAttribute('hidden');
+      sleighQuickBtn.hidden = false;
+      frostQuickBtn.hidden = true;
       defaultHintText = t.defaultHintOutdoor;
     }
     sceneHint.textContent = defaultHintText;
+  };
+
+  const setMoodUI = (mood: AmbientMood) => {
+    moodDotBtns.forEach((btn) => {
+      const active = btn.dataset.mood === mood;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
   };
 
   const setMusicUI = (playing: boolean, song: SongId, originalCheck: (s: SongId) => boolean) => {
@@ -216,6 +241,18 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
     motionShakeLabel.textContent = t.enablePhoneShake;
     hudCardLabel.textContent = t.letterBtn;
     hudShareLabel.textContent = t.shareBtn;
+    hudHuntBtn.title = t.hunt.title;
+    moodPillGroup.setAttribute('aria-label', t.moodAria);
+    moodDotBtns.forEach((btn) => {
+      const m = btn.dataset.mood as AmbientMood | undefined;
+      if (!m) return;
+      btn.title = t.moods[m];
+      btn.setAttribute('aria-label', t.moods[m]);
+      const lbl = btn.querySelector<HTMLElement>('[data-mood-label]');
+      if (lbl) lbl.textContent = t.moods[m];
+    });
+    sleighQuickLabel.textContent = t.sleighQuickBtn;
+    frostQuickLabel.textContent = t.frostQuickBtn;
     shakeBtnLabel.textContent = t.shakeSnow;
     wishModeLabel.textContent = t.hangWish;
     lightTreeLabel.textContent = t.lightTree;
@@ -245,6 +282,7 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
 
     applyState(state);
     setRealmUI(activeRealm);
+    setMoodUI(state.mood);
     setMusicUI(musicPlayingState, state.song, lastOriginalCheck);
   };
 
@@ -267,6 +305,7 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
   const dismissOpeningVeil = () => {
     openingVeil.classList.add('is-dismissed');
     topBar.classList.remove('is-hidden');
+    ambientQuickbar.classList.remove('is-hidden');
     bottomDockWrap.classList.remove('is-hidden');
   };
 
@@ -275,6 +314,7 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
     resetEnvelopeStage();
     openingVeil.classList.remove('is-dismissed');
     topBar.classList.add('is-hidden');
+    ambientQuickbar.classList.add('is-hidden');
     bottomDockWrap.classList.add('is-hidden');
   };
 
@@ -344,6 +384,17 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
   brandCardTrigger.addEventListener('click', () => handlers.onOpenLetter());
   hudCardBtn.addEventListener('click', () => handlers.onOpenLetter());
   hudShareBtn.addEventListener('click', () => handlers.onOpenShare());
+  hudHuntBtn.addEventListener('click', () => handlers.onOpenHunt());
+  moodDotBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mood = btn.dataset.mood as AmbientMood | undefined;
+      if (!mood) return;
+      setMoodUI(mood);
+      handlers.onSelectMood(mood);
+    });
+  });
+  sleighQuickBtn.addEventListener('click', () => handlers.onSummonSleigh());
+  frostQuickBtn.addEventListener('click', () => handlers.onOpenFrostWindow());
 
   realmToggleBtn.addEventListener('click', () => handlers.onToggleRealm());
   shakeBtn.addEventListener('click', () => {
@@ -484,6 +535,7 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
     showOpeningVeil,
     dismissOpeningVeil,
     setRealmUI,
+    setMoodUI,
     setMusicUI,
     setWishModeUI,
     setWishCount(count: number) {

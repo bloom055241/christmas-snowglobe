@@ -807,6 +807,118 @@ export class MusicBoxEngine {
     });
   }
 
+  public playShootingStar(): void {
+    // Shimmering descending celestial harp sparkle
+    const notes = [NOTE.G6, NOTE.E6, NOTE.D6, NOTE.B5, NOTE.G5];
+    notes.forEach((midi, idx) => {
+      this.playTine(midi, 0.13 - idx * 0.014, 1.45, idx * 0.055);
+    });
+    this.onNotePulse?.(0.65);
+  }
+
+  public playStampCollected(): void {
+    // Warm rising golden seal-stamp chime
+    const notes = [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6];
+    notes.forEach((midi, idx) => {
+      this.playTine(midi, 0.16, 1.3, idx * 0.055);
+    });
+    this.onNotePulse?.(0.75);
+  }
+
+  public playBreathFog(): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    const now = ctx.currentTime;
+    const dur = 0.72;
+    const sampleCount = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < sampleCount; i += 1) {
+      const t = i / sampleCount;
+      const env = Math.sin(t * Math.PI) * Math.pow(1 - t * 0.35, 1.4);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(620, now);
+    filter.frequency.linearRampToValueAtTime(980, now + dur * 0.45);
+    filter.frequency.exponentialRampToValueAtTime(420, now + dur);
+    filter.Q.value = 1.6;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.16);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    src.connect(filter).connect(gain).connect(this.masterGain);
+    src.start(now);
+  }
+
+  public playFireworksShow(grand = true): void {
+    const ctx = this.ensureContext();
+    const burstDelays = grand
+      ? [0.05, 0.72, 1.45, 2.25, 3.1, 4.0, 4.95, 5.9, 6.95, 7.9]
+      : [0.05, 0.75, 1.55];
+
+    burstDelays.forEach((delaySec, idx) => {
+      // Distant festive firework thump + sparkling willow crackle via Web Audio
+      if (ctx && this.masterGain) {
+        const t0 = ctx.currentTime + delaySec;
+
+        // Soft aerial boom
+        const boomOsc = ctx.createOscillator();
+        const boomGain = ctx.createGain();
+        boomOsc.type = 'sine';
+        boomOsc.frequency.setValueAtTime(128 - (idx % 3) * 14, t0);
+        boomOsc.frequency.exponentialRampToValueAtTime(34, t0 + 0.32);
+        boomGain.gain.setValueAtTime(0.001, t0);
+        boomGain.gain.linearRampToValueAtTime(0.22, t0 + 0.018);
+        boomGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+        boomOsc.connect(boomGain).connect(this.masterGain);
+        boomOsc.start(t0);
+        boomOsc.stop(t0 + 0.42);
+
+        // Sparkling aerial crackle burst
+        const crackDur = 0.46;
+        const sc = Math.floor(ctx.sampleRate * crackDur);
+        const buf = ctx.createBuffer(1, sc, ctx.sampleRate);
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < sc; i += 1) {
+          const p = i / sc;
+          const pop = Math.random() > 0.92 ? 1.0 : 0.24;
+          ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - p, 1.7) * pop;
+        }
+        const nSrc = ctx.createBufferSource();
+        nSrc.buffer = buf;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'bandpass';
+        hp.frequency.value = 2400 + (idx % 4) * 450;
+        hp.Q.value = 0.9;
+        const ng = ctx.createGain();
+        ng.gain.value = 0.14;
+        nSrc.connect(hp).connect(ng).connect(this.masterGain);
+        nSrc.start(t0 + 0.02);
+      }
+
+      // Shimmering festive celesta cascade synchronized with each shell!
+      const chords = [
+        [NOTE.C5, NOTE.G5, NOTE.E6],
+        [NOTE.D5, NOTE.A5, NOTE.D6],
+        [NOTE.E5, NOTE.B5, NOTE.G6],
+        [NOTE.G5, NOTE.C6, NOTE.E6],
+      ];
+      const ch = chords[idx % chords.length];
+      ch.forEach((m, j) => {
+        this.playTine(m, 0.12, 1.6, delaySec + 0.04 + j * 0.065);
+      });
+    });
+
+    this.onNotePulse?.(1.0);
+  }
+
   public playEnvelopeOpen(): void {
     // Soft crisp paper unfold + welcoming winter chime
     const ctx = this.ensureContext();

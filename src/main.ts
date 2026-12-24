@@ -1,10 +1,12 @@
-import { detectDefaultLocale, TRANSLATIONS, type Locale } from './i18n/translations';
+import { detectDefaultLocale, TRANSLATIONS, type Locale, type StampId } from './i18n/translations';
 import { readCardStateFromUrl, SONG_ORDER, type CardState, type SceneRealm } from './state/cardState';
 import { MusicBoxEngine } from './audio/musicBox';
 import { SnowGlobeApp, type PickType } from './scene/SnowGlobeApp';
 import { createOverlayController } from './ui/overlay';
 import { createLetterCardController } from './ui/letterCard';
 import { createShareModalController } from './ui/shareModal';
+import { createTreasureHuntController } from './ui/treasureHunt';
+import { createFrostWindowController } from './ui/frostWindow';
 
 function hasWebGL(): boolean {
   try {
@@ -117,8 +119,56 @@ async function bootstrap(): Promise<void> {
     overlay.setMusicUI(audio.getPlaying(), audio.getSong(), originalCheck);
     letterCard.applyLocale(activeLocale, cardState);
     shareModal.applyLocale(activeLocale);
+    treasureHunt.applyLocale(activeLocale);
+    frostWindow.applyLocale(activeLocale);
     updatePlaque();
   };
+
+  const triggerStamp = (id: StampId, fallbackToast?: string, toastDuration = 2800) => {
+    const res = treasureHunt.unlock(id);
+    const t = TRANSLATIONS[activeLocale];
+    if (res.milestone === 'finale') {
+      app.launchFireworksShow(true);
+      audio.playFireworksShow(true);
+      overlay.showToast(t.toasts.huntFinaleUnlocked, 5200);
+      return;
+    }
+    if (res.milestone === 'half') {
+      app.launchFireworksShow(false);
+      audio.playFireworksShow(false);
+      overlay.showToast(t.toasts.huntHalfMilestone, 4200);
+      return;
+    }
+    if (res.newlyUnlocked) {
+      audio.playStampCollected();
+      overlay.showToast(t.toasts.stampUnlocked(t.hunt.stamps[id].title, res.count, res.total), 3400);
+      return;
+    }
+    if (fallbackToast) {
+      overlay.showToast(fallbackToast, toastDuration);
+    }
+  };
+
+  const treasureHunt = createTreasureHuntController(() => {
+    app.launchFireworksShow(true);
+    audio.playFireworksShow(true);
+    overlay.showToast(TRANSLATIONS[activeLocale].toasts.huntFinaleUnlocked, 4600);
+  });
+
+  const frostWindow = createFrostWindowController({
+    onOpen: () => {
+      app.setFrostWindowFocus(true);
+    },
+    onClose: () => {
+      app.setFrostWindowFocus(false);
+    },
+    onBreathFog: () => {
+      audio.playBreathFog();
+    },
+    onFirstDrawingComplete: () => {
+      triggerStamp('frost-draw');
+    },
+  });
 
   const letterCard = createLetterCardController(() => {
     shareModal.open(cardState);
@@ -131,6 +181,7 @@ async function bootstrap(): Promise<void> {
       cardState = next;
       updatePlaque();
       app.setMood(next.mood);
+      overlay.setMoodUI(next.mood);
       overlay.applyState(next);
       if (audio.getSong() !== next.song) {
         audio.setSong(next.song, true);
@@ -141,6 +192,7 @@ async function bootstrap(): Promise<void> {
       cardState = next;
       updatePlaque();
       app.setMood(next.mood);
+      overlay.setMoodUI(next.mood);
       if (app.getRealm() !== next.startRealm) {
         app.switchRealm(next.startRealm);
       }
@@ -169,6 +221,7 @@ async function bootstrap(): Promise<void> {
     onShakeSnow: () => {
       app.shakeSnow(1.0);
       audio.playSnowShake();
+      triggerStamp('shake-snow');
     },
     onChangeOuterSnow: (level) => {
       app.setOuterSnowIntensity(level);
@@ -216,6 +269,28 @@ async function bootstrap(): Promise<void> {
     onOpenShare: () => {
       shareModal.open(cardState);
     },
+    onOpenHunt: () => {
+      audio.playChimeNote(4);
+      treasureHunt.open();
+    },
+    onSelectMood: (mood) => {
+      cardState = { ...cardState, mood };
+      app.setMood(mood);
+      audio.playChimeNote(mood === 'aurora' ? 2 : mood === 'hearth' ? 5 : 7);
+      const t = TRANSLATIONS[activeLocale];
+      overlay.showToast(t.toasts.moodSwitched(t.moods[mood]), 2400);
+    },
+    onSummonSleigh: () => {
+      app.summonSleigh();
+      app.spawnShootingStar();
+      audio.playSleighBells();
+      triggerStamp('sky-wish', TRANSLATIONS[activeLocale].toasts.sleighSummoned, 3400);
+    },
+    onOpenFrostWindow: () => {
+      if (app.getRealm() === 'indoor') {
+        frostWindow.open();
+      }
+    },
     onToggleLanguage: () => {
       const nextLang: Locale = activeLocale === 'zh' ? 'en' : 'zh';
       cardState = adaptUntouchedDefaults(cardState, activeLocale, nextLang);
@@ -241,25 +316,31 @@ async function bootstrap(): Promise<void> {
       onRealmChanged: (realm) => {
         overlay.setRealmUI(realm);
         audio.setIndoorMix(realm === 'indoor' ? 1 : 0);
+        if (realm === 'indoor') {
+          triggerStamp('enter-cabin');
+        } else if (frostWindow.isOpen()) {
+          frostWindow.close();
+        }
       },
       onOrnamentPlaced: (totalCount) => {
         audio.playChimeNote();
         overlay.setWishCount(totalCount);
         const t = TRANSLATIONS[activeLocale].toasts;
-        overlay.showToast(totalCount % 5 === 0 ? t.wishMilestone : t.wishHung, 2400);
+        triggerStamp('hang-wish', totalCount % 5 === 0 ? t.wishMilestone : t.wishHung, 2400);
       },
       onOrnamentChimed: (chimeIdx) => {
         audio.playChimeNote(chimeIdx);
       },
       onStarIgnited: () => {
         audio.playStarIgnition();
+        triggerStamp('light-tree');
       },
       onGiftUnwrapped: (giftIndex, opened) => {
         audio.playGiftUnwrap();
         if (opened) {
           const fortunes = TRANSLATIONS[activeLocale].defaults.giftFortunes;
           const note = fortunes[(giftIndex + fortuneCursor++) % fortunes.length];
-          overlay.showToast(note, 4400);
+          triggerStamp('gift-open', note, 4400);
         }
       },
       onOpenLetter: () => {
@@ -268,19 +349,23 @@ async function bootstrap(): Promise<void> {
       },
       onFireplaceStoked: () => {
         audio.playSnowShake();
-        overlay.showToast(TRANSLATIONS[activeLocale].toasts.fireplaceStoked, 2500);
+        triggerStamp('cozy-hearth', TRANSLATIONS[activeLocale].toasts.fireplaceStoked, 2500);
       },
       onStockingPopped: () => {
         audio.playConfettiPop();
-        overlay.showToast(TRANSLATIONS[activeLocale].toasts.stockingPopped, 2800);
+        triggerStamp('stocking', TRANSLATIONS[activeLocale].toasts.stockingPopped, 2800);
       },
       onFoxPetted: () => {
         audio.playCatPurr();
-        overlay.showToast(TRANSLATIONS[activeLocale].toasts.foxPetted, 3200);
+        triggerStamp('fox', TRANSLATIONS[activeLocale].toasts.foxPetted, 3200);
       },
       onTelescopeAimed: () => {
         audio.playSleighBells();
-        overlay.showToast(TRANSLATIONS[activeLocale].toasts.telescopeAimed, 3400);
+        triggerStamp('sky-wish', TRANSLATIONS[activeLocale].toasts.telescopeAimed, 3400);
+      },
+      onSkyStarWished: () => {
+        audio.playShootingStar();
+        triggerStamp('sky-wish', TRANSLATIONS[activeLocale].toasts.skyStarWished, 3000);
       },
       onTrainBoosted: () => {
         audio.playTrainWhistle();
@@ -293,7 +378,7 @@ async function bootstrap(): Promise<void> {
       },
       onCocoaSipped: () => {
         audio.playChimeNote(3);
-        overlay.showToast(TRANSLATIONS[activeLocale].toasts.cocoaSipped, 2800);
+        triggerStamp('cozy-hearth', TRANSLATIONS[activeLocale].toasts.cocoaSipped, 2800);
       },
       onGramophoneClicked: () => {
         const curIdx = SONG_ORDER.indexOf(audio.getSong());
@@ -380,6 +465,8 @@ async function bootstrap(): Promise<void> {
     const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 
     if (e.key === 'Escape') {
+      if (frostWindow.isOpen()) frostWindow.close();
+      if (treasureHunt.isOpen()) treasureHunt.close();
       if (letterCard.isOpen()) letterCard.close();
       if (shareModal.isOpen()) shareModal.close();
       return;

@@ -2,6 +2,24 @@ import type { AmbientMood, OrnamentColorId, SceneRealm, SongId } from '../state/
 
 export type Locale = 'zh' | 'en';
 
+export type StampId =
+  | 'shake-snow'
+  | 'sky-wish'
+  | 'light-tree'
+  | 'hang-wish'
+  | 'gift-open'
+  | 'enter-cabin'
+  | 'stocking'
+  | 'fox'
+  | 'cozy-hearth'
+  | 'frost-draw';
+
+export interface StampCopy {
+  title: string;
+  clue: string;
+  doneNote: string;
+}
+
 export interface TranslationPack {
   docTitle: string;
   envelopeKicker: string;
@@ -22,6 +40,10 @@ export interface TranslationPack {
   phoneShakeEnabledToast: string;
   letterBtn: string;
   shareBtn: string;
+  huntBtn: string;
+  sleighQuickBtn: string;
+  frostQuickBtn: string;
+  moodAria: string;
   stepInside: string;
   stepOutside: string;
   shakeSnow: string;
@@ -110,6 +132,25 @@ export interface TranslationPack {
     nutcrackerSaluted: string;
     clockChimed: string;
     linkCopied: string;
+    skyStarWished: string;
+    moodSwitched: (moodName: string) => string;
+    stampUnlocked: (title: string, count: number, total: number) => string;
+    huntHalfMilestone: string;
+    huntFinaleUnlocked: string;
+  };
+  hunt: {
+    title: string;
+    subtitle: string;
+    finaleLocked: string;
+    finaleUnlocked: string;
+    replayFireworksBtn: string;
+    stamps: Record<StampId, StampCopy>;
+  };
+  frost: {
+    hint: string;
+    refogBtn: string;
+    clearBtn: string;
+    backBtn: string;
   };
   letter: {
     date: string;
@@ -169,6 +210,10 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     phoneShakeEnabledToast: '已开启摇一摇 — 轻轻晃动手机就能掀起漫天雪花。',
     letterBtn: '圣诞信',
     shareBtn: '送给朋友',
+    huntBtn: '寻宝',
+    sleighQuickBtn: '驯鹿雪橇',
+    frostQuickBtn: '霜窗手绘',
+    moodAria: '切换冬夜天空氛围',
     stepInside: '进入木屋',
     stepOutside: '走出木屋',
     shakeSnow: '摇动飘雪',
@@ -285,6 +330,76 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       nutcrackerSaluted: '💂 红金胡桃夹子士兵挺直腰杆奏响进行曲向你敬礼！',
       clockChimed: '🕰️ 壁炉古董座钟敲响平安夜钟声，金色声波缓缓荡开。',
       linkCopied: '专属圣诞链接已复制，可以直接发给朋友啦！',
+      skyStarWished: '🌠 流星划过极光夜空 — 悄悄许下一个冬日心愿吧！',
+      moodSwitched: (moodName) => `✨ 夜空氛围已切换为「${moodName}」`,
+      stampUnlocked: (title, count, total) => `✦ 解锁冬夜印章「${title}」（${count}/${total}）`,
+      huntHalfMilestone: '🎆 已收集 5 枚冬夜印章！极光夜空为你绽放半程庆祝烟花！',
+      huntFinaleUnlocked: '🎆 恭喜集齐全部 10 枚冬夜印章！极光烟花大秀与圣诞雪橇为你盛大绽放！',
+    },
+    hunt: {
+      title: '冬夜彩蛋收集册',
+      subtitle: '在水晶雪球与北欧木屋中探索 10 处温暖互动，集齐印章点亮终极极光烟花大秀。',
+      finaleLocked: '收集全部 10 枚印章，即可解锁漫天 3D 极光烟花终极大奖 🎇',
+      finaleUnlocked: '🎉 全部 10 枚印章已点亮！你已解锁终极极光烟花与驯鹿雪橇巡游！',
+      replayFireworksBtn: '🎇 重放极光烟花大秀',
+      stamps: {
+        'shake-snow': {
+          title: '摇动初雪',
+          clue: '点「摇动飘雪」或晃动水晶球掀起冬日飞雪',
+          doneNote: '已掀起漫天晶莹雪花',
+        },
+        'sky-wish': {
+          title: '流星与雪橇',
+          clue: '轻点室外极光夜空召唤流星，或召唤驯鹿雪橇',
+          doneNote: '已在极光下召唤流星许愿',
+        },
+        'light-tree': {
+          title: '点亮星树',
+          clue: '点击树顶伯利恒之星或「点亮星树」按钮',
+          doneNote: '已唤醒圣诞树金色星光浪潮',
+        },
+        'hang-wish': {
+          title: '悬挂许愿球',
+          clue: '开启「挂许愿球」，在圣诞树枝上挂一颗玻璃彩球',
+          doneNote: '已亲手挂上璀璨许愿玻璃球',
+        },
+        'gift-open': {
+          title: '拆开圣诞礼盒',
+          clue: '点击树下的格纹礼盒，收获冬日治愈签文',
+          doneNote: '已解开蝴蝶结收获冬日签文',
+        },
+        'enter-cabin': {
+          title: '推门进入木屋',
+          clue: '点击发光木屋或「进入木屋」，推门飞进客厅',
+          doneNote: '已推门步入温暖北欧极光木屋',
+        },
+        'stocking': {
+          title: '圣诞袜礼花',
+          clue: '点击壁炉上的针织圣诞袜，喷出节日彩带礼花',
+          doneNote: '已引爆满屋缤纷金属彩带礼花',
+        },
+        'fox': {
+          title: '轻抚小雪狐',
+          clue: '轻抚壁炉前羊皮毯上打盹的白色北极小雪狐',
+          doneNote: '已收获小雪狐开心摇尾巴',
+        },
+        'cozy-hearth': {
+          title: '暖炉与热可可',
+          clue: '在木屋点击壁炉添一把柴，或轻点棉花糖热可可',
+          doneNote: '已享受噼啪炉火与暖心热可可',
+        },
+        'frost-draw': {
+          title: '霜窗哈气手绘',
+          clue: '在木屋点击右上角「霜窗手绘」，在起雾的极光窗上画画',
+          doneNote: '已在雾气冬窗上留下专属涂鸦',
+        },
+      },
+    },
+    frost: {
+      hint: '用手指或鼠标擦去冬窗雾气，透过画出的痕迹看窗外极光与飘雪 ✨',
+      refogBtn: '哈气重起雾',
+      clearBtn: '擦净玻璃',
+      backBtn: '返回木屋',
     },
     letter: {
       date: '12月25日',
@@ -358,6 +473,10 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     phoneShakeEnabledToast: 'Phone shake enabled — give your phone a gentle shake for snow.',
     letterBtn: 'Letter',
     shareBtn: 'Send to a friend',
+    huntBtn: 'Hunt',
+    sleighQuickBtn: 'Santa Sleigh',
+    frostQuickBtn: 'Frost Draw',
+    moodAria: 'Switch winter sky mood',
     stepInside: 'Step inside',
     stepOutside: 'Step outside',
     shakeSnow: 'Shake snow',
@@ -474,6 +593,76 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
       nutcrackerSaluted: '💂 The Nutcracker soldier snaps a crisp royal march salute!',
       clockChimed: '🕰️ The antique brass mantel clock tolls warm Christmas Eve bells.',
       linkCopied: 'Personal keepsake link copied — ready to send.',
+      skyStarWished: '🌠 A shooting star streaks across the aurora — make a winter wish!',
+      moodSwitched: (moodName) => `✨ Winter sky shifted to ${moodName}`,
+      stampUnlocked: (title, count, total) => `✦ Stamp collected: ${title} (${count}/${total})`,
+      huntHalfMilestone: '🎆 5 stamps collected! Mini aurora fireworks light up the winter sky!',
+      huntFinaleUnlocked: '🎆 All 10 stamps collected! Enjoy the Grand Aurora Fireworks & Santa’s Sleigh!',
+    },
+    hunt: {
+      title: 'Winter Keepsake Hunt',
+      subtitle: 'Discover 10 cozy secrets across the snow globe and Nordic chalet to ignite the Grand Aurora Fireworks Finale.',
+      finaleLocked: 'Collect all 10 stamps to unlock the Grand 3D Aurora Fireworks Show 🎇',
+      finaleUnlocked: '🎉 All 10 stamps unlocked! Replay the Grand Aurora Fireworks anytime!',
+      replayFireworksBtn: '🎇 Replay Aurora Fireworks',
+      stamps: {
+        'shake-snow': {
+          title: 'Shake the Snow',
+          clue: 'Tap Shake Snow or swirl the crystal snow globe',
+          doneNote: 'Swirled a flurry of fresh winter snow',
+        },
+        'sky-wish': {
+          title: 'Shooting Star & Sleigh',
+          clue: 'Tap the starry outdoor night sky or summon Santa’s sleigh',
+          doneNote: 'Wished upon an aurora shooting star',
+        },
+        'light-tree': {
+          title: 'Ignite the Star',
+          clue: 'Tap the Bethlehem Star or press Light Tree',
+          doneNote: 'Awakened the golden starlight wave',
+        },
+        'hang-wish': {
+          title: 'Hang a Wish Orb',
+          clue: 'Toggle Hang Wish and place a glass orb on any branch',
+          doneNote: 'Hung a glowing wish orb on the tree',
+        },
+        'gift-open': {
+          title: 'Unwrap a Gift',
+          clue: 'Click any wrapped gift box under the tree for a fortune',
+          doneNote: 'Unwrapped a winter holiday fortune',
+        },
+        'enter-cabin': {
+          title: 'Step Inside the Chalet',
+          clue: 'Click the glowing cabin or tap Step Inside',
+          doneNote: 'Glided through the oak door into the chalet',
+        },
+        'stocking': {
+          title: 'Stocking Confetti',
+          clue: 'Click a knit Christmas stocking above the fireplace',
+          doneNote: 'Burst metallic confetti & streamers',
+        },
+        'fox': {
+          title: 'Pet the Snow Fox',
+          clue: 'Pet the sleepy white Arctic fox curled by the hearth',
+          doneNote: 'Made the little Arctic fox wag its tail',
+        },
+        'cozy-hearth': {
+          title: 'Hearth & Hot Cocoa',
+          clue: 'Stoke the stone fireplace or sip the marshmallow cocoa',
+          doneNote: 'Warmed up by crackling fire & hot cocoa',
+        },
+        'frost-draw': {
+          title: 'Frosted Window Art',
+          clue: 'Open Frost Draw indoors and sketch on the foggy aurora pane',
+          doneNote: 'Sketched a message on the frosted window',
+        },
+      },
+    },
+    frost: {
+      hint: 'Drag your finger or mouse to wipe frost off the chalet pane & reveal the live aurora ✨',
+      refogBtn: 'Fog Again',
+      clearBtn: 'Clear Glass',
+      backBtn: 'Back to Chalet',
     },
     letter: {
       date: 'December 25',

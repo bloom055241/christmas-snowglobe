@@ -39,9 +39,12 @@
       /* Keep raw UI layers hidden until full stylesheet + first live 3D frame are painted */
       body:not(.is-ready) #opening-veil,
       body:not(.is-ready) #top-bar,
+      body:not(.is-ready) #ambient-quickbar,
       body:not(.is-ready) #bottom-dock-wrap,
       body:not(.is-ready) #letter-modal,
       body:not(.is-ready) #share-modal,
+      body:not(.is-ready) #hunt-modal,
+      body:not(.is-ready) #frost-stage,
       body:not(.is-ready) #toast,
       body:not(.is-ready) #webgl-fallback {
         opacity: 0 !important;
@@ -296,6 +299,10 @@
           <span class="lang-sep">/</span>
           <span data-lang-opt="en">EN</span>
         </button>
+        <button type="button" class="quiet-pill quiet-pill--hunt" id="hud-hunt-btn" aria-label="Winter treasure hunt">
+          <span class="hunt-star" aria-hidden="true">✦</span>
+          <span class="hunt-count" id="hud-hunt-count">0/10</span>
+        </button>
         <button type="button" class="quiet-pill" id="hud-card-btn" aria-label="Open Christmas letter">
           <svg class="icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
             <rect x="2.5" y="4.5" width="15" height="11" rx="1.6" stroke="currentColor" stroke-width="1.3" />
@@ -312,6 +319,34 @@
         </button>
       </div>
     </header>
+
+    <!-- Whisper-Thin Floating Atmosphere & Special-Action Quickbar (3-Mood Dots + Sleigh / Frost Draw) -->
+    <div id="ambient-quickbar" class="hud-layer is-hidden" aria-label="Atmosphere and special interactions">
+      <div class="mood-pill-group" id="mood-pill-group" role="group" aria-label="Winter sky mood">
+        <button type="button" class="mood-dot-btn is-active" data-mood="aurora" aria-label="Aurora Midnight">
+          <span class="mood-orb mood-orb--aurora"></span>
+          <span class="mood-dot-label" data-mood-label="aurora">极光午夜</span>
+        </button>
+        <button type="button" class="mood-dot-btn" data-mood="hearth" aria-label="Candlelit Hearth">
+          <span class="mood-orb mood-orb--hearth"></span>
+          <span class="mood-dot-label" data-mood-label="hearth">炉火暖冬</span>
+        </button>
+        <button type="button" class="mood-dot-btn" data-mood="moonlit" aria-label="Moonlit Frost">
+          <span class="mood-orb mood-orb--moonlit"></span>
+          <span class="mood-dot-label" data-mood-label="moonlit">月光霜雪</span>
+        </button>
+      </div>
+
+      <button type="button" class="quiet-pill quiet-pill--quick" id="sleigh-quick-btn">
+        <span class="quick-emoji" aria-hidden="true">🛷</span>
+        <span id="sleigh-quick-label">驯鹿雪橇</span>
+      </button>
+
+      <button type="button" class="quiet-pill quiet-pill--frost" id="frost-quick-btn" hidden>
+        <span class="quick-emoji" aria-hidden="true">🪟</span>
+        <span id="frost-quick-label">霜窗手绘</span>
+      </button>
+    </div>
 
     <!-- Bottom Floating Heirloom Dock -->
     <nav id="bottom-dock-wrap" class="hud-layer is-hidden" aria-label="Snow globe controls">
@@ -573,6 +608,65 @@
         </form>
       </div>
     </aside>
+
+    <!-- Winter Keepsake Treasure Hunt Stamp Book Modal -->
+    <div id="hunt-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hunt-heading" hidden>
+      <div class="hunt-card">
+        <div class="hunt-header">
+          <div>
+            <h2 class="hunt-title" id="hunt-heading">冬夜彩蛋收集册</h2>
+            <p class="hunt-sub" id="hunt-subtitle"></p>
+          </div>
+          <button type="button" class="modal-close" id="hunt-close-btn" aria-label="Close stamp book">&times;</button>
+        </div>
+
+        <div class="hunt-progress-row">
+          <div class="hunt-progress-track">
+            <div class="hunt-progress-fill" id="hunt-progress-fill"></div>
+          </div>
+          <span class="hunt-progress-text" id="hunt-progress-text">0 / 10</span>
+        </div>
+
+        <div class="hunt-stamp-grid" id="hunt-stamp-grid"></div>
+
+        <div class="hunt-footer">
+          <p class="hunt-finale-note" id="hunt-finale-note"></p>
+          <button type="button" class="brass-cta brass-cta--full" id="hunt-replay-fireworks-btn" hidden>
+            <span id="hunt-replay-fireworks-label">🎇 重放极光烟花大秀</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Indoor Panoramic Frosted Window Breath & Finger-Drawing Overlay -->
+    <section id="frost-stage" role="dialog" aria-modal="true" aria-label="Frosted aurora window drawing" hidden>
+      <div class="frost-window-frame">
+        <canvas id="frost-canvas"></canvas>
+        <!-- Translucent wooden windowpanes mullions floating delicately over the frost glass -->
+        <div class="frost-mullions" aria-hidden="true">
+          <span class="frost-mullion-v frost-mullion-v--1"></span>
+          <span class="frost-mullion-v frost-mullion-v--2"></span>
+          <span class="frost-mullion-h"></span>
+        </div>
+      </div>
+
+      <p class="frost-hint" id="frost-hint"></p>
+
+      <div class="frost-toolbar">
+        <button type="button" class="dock-btn" id="frost-refog-btn">
+          <span aria-hidden="true">💨</span>
+          <span id="frost-refog-label">哈气重起雾</span>
+        </button>
+        <button type="button" class="dock-btn" id="frost-clear-btn">
+          <span aria-hidden="true">✨</span>
+          <span id="frost-clear-label">擦净玻璃</span>
+        </button>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <button type="button" class="dock-btn dock-btn--realm" id="frost-back-btn">
+          <span id="frost-back-label">返回木屋</span>
+        </button>
+      </div>
+    </section>
 
     <!-- WebGL Unavailable Fallback -->
     <div id="webgl-fallback" hidden>
