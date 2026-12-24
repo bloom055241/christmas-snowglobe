@@ -223,9 +223,9 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     playing: '播放中',
     pause: '暂停',
     play: '播放',
-    importAudioBtn: '导入原版音乐',
+    importAudioBtn: '导入音乐',
     audioModeOriginal: '原版音频播放中',
-    audioModeFallback: '内置八音盒版 · 放入 public/music/ 或点右侧导入原版 MP3',
+    audioModeFallback: '内置八音盒版 · 放入 public/music/ 或点右侧导入音乐',
     audioImportedToast: (count) =>
       count === 1
         ? '已导入原版音频并开始播放！'
@@ -486,7 +486,7 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     playing: 'Playing',
     pause: 'Pause',
     play: 'Play',
-    importAudioBtn: 'Import original MP3',
+    importAudioBtn: 'Import music',
     audioModeOriginal: 'Playing original audio',
     audioModeFallback: 'Music box fallback — drop MP3s in public/music/ or click Import',
     audioImportedToast: (count) =>
