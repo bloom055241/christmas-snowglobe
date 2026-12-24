@@ -1,0 +1,22 @@
+{
+  "name": "solstice-in-glass",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Solstice in Glass — An heirloom 3D interactive Christmas snow globe and candlelit hearth parlor keepsake.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types tests/cardState.test.ts"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.184.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
