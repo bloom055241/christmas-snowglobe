@@ -538,11 +538,11 @@ export class SnowGlobeApp {
     const aspect = w / Math.max(1, h);
     const isMobile = w < 720;
     if (realm === 'indoor') {
-      // Unlock FULL 360° panoramic orbiting inside the grand vaulted chalet hall (fast & responsive on mobile!)
+      // Unlock FULL 360° panoramic orbiting inside the grand vaulted chalet hall (with smooth furniture collision guard!)
       this.controls.minDistance = 0.14;
-      this.controls.maxDistance = 0.48;
-      this.controls.minPolarAngle = 0.68;
-      this.controls.maxPolarAngle = 1.68;
+      this.controls.maxDistance = 0.41;
+      this.controls.minPolarAngle = 0.72;
+      this.controls.maxPolarAngle = 1.66;
       this.controls.minAzimuthAngle = -Infinity;
       this.controls.maxAzimuthAngle = Infinity;
       this.controls.rotateSpeed = isMobile ? 1.18 : 0.62;
@@ -1114,14 +1114,68 @@ export class SnowGlobeApp {
     } else {
       this.controls.update(dt);
 
-      // Keep 360° indoor orbit camera strictly inside the four timber walls, floor & vaulted ceiling
+      // Keep 360° indoor orbit camera strictly inside the cozy room using smooth Spring-Arm collision
+      // so orbiting NEVER clips inside OR gets trapped behind the Christmas tree, walls, or furniture!
       if (this.activeRealm === 'indoor') {
         const localCam = this.indoorCabin.group.worldToLocal(this.camera.position.clone());
-        const clampedX = THREE.MathUtils.clamp(localCam.x, -5.85, 5.85);
-        const clampedY = THREE.MathUtils.clamp(localCam.y, 0.95, 5.05);
-        const clampedZ = THREE.MathUtils.clamp(localCam.z, -4.25, 4.95);
-        if (clampedX !== localCam.x || clampedY !== localCam.y || clampedZ !== localCam.z) {
-          localCam.set(clampedX, clampedY, clampedZ);
+        const localTarget = this.indoorCabin.group.worldToLocal(this.controls.target.clone());
+        let adjusted = false;
+
+        const dx = localCam.x - localTarget.x;
+        const dy = localCam.y - localTarget.y;
+        const dz = localCam.z - localTarget.z;
+        const horizDist = Math.hypot(dx, dz);
+
+        if (horizDist > 0.01) {
+          const ux = dx / horizDist;
+          const uz = dz / horizDist;
+          let maxHorizDist = horizDist;
+
+          // 1. Safe room interior walls boundary (clear of piano, sofa, bookshelf & hearth stonework)
+          const xMin = -5.15;
+          const xMax = 3.95;
+          const zMin = -3.15;
+          const zMax = 4.92;
+          if (ux < -0.0001) maxHorizDist = Math.min(maxHorizDist, (xMin - localTarget.x) / ux);
+          if (ux > 0.0001) maxHorizDist = Math.min(maxHorizDist, (xMax - localTarget.x) / ux);
+          if (uz < -0.0001) maxHorizDist = Math.min(maxHorizDist, (zMin - localTarget.z) / uz);
+          if (uz > 0.0001) maxHorizDist = Math.min(maxHorizDist, (zMax - localTarget.z) / uz);
+
+          // 2. Smooth 3D conical Spring-Arm barrier against the 4.15m Christmas Tree at (-3.55, -2.35):
+          // Pulls camera gracefully IN FRONT of the outer pine boughs & baubles along the orbit arm!
+          if (localCam.y < 4.75) {
+            const treeHNorm = THREE.MathUtils.clamp((localCam.y - 0.35) / 4.25, 0, 1);
+            const treeGuardR = 0.85 + (1 - treeHNorm * 0.72) * 1.18;
+            const ocX = localTarget.x - -3.55;
+            const ocZ = localTarget.z - -2.35;
+            const b = ocX * ux + ocZ * uz;
+            const c = ocX * ocX + ocZ * ocZ - treeGuardR * treeGuardR;
+            const disc = b * b - c;
+            if (disc > 0) {
+              const tHit = -b - Math.sqrt(disc);
+              if (tHit > 0.25 && tHit < maxHorizDist) {
+                maxHorizDist = tHit;
+              }
+            }
+          }
+
+          if (maxHorizDist < horizDist) {
+            const ratio = Math.max(0.24, maxHorizDist / horizDist);
+            localCam.x = localTarget.x + dx * ratio;
+            localCam.y = localTarget.y + dy * ratio;
+            localCam.z = localTarget.z + dz * ratio;
+            adjusted = true;
+          }
+        }
+
+        // 3. Floor & chandelier vertical safety bounds
+        const clampedY = THREE.MathUtils.clamp(localCam.y, 1.18, 4.12);
+        if (clampedY !== localCam.y) {
+          localCam.y = clampedY;
+          adjusted = true;
+        }
+
+        if (adjusted) {
           this.indoorCabin.group.localToWorld(localCam);
           this.camera.position.copy(localCam);
           this.camera.lookAt(this.controls.target);

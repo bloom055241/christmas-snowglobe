@@ -87,67 +87,162 @@ function createOuterSnowMaps(): { bumpMap: THREE.CanvasTexture; normalMap: THREE
 }
 
 /**
- * Seamless Vertex-Blended Sculpted Alpine Massif framing the Northern Lights Aurora.
+ * Seamless Continuous 360° Alpine Mountain Range Horizon Ring:
+ * Sweeps organically around the entire snowy valley with broad multi-ridged massifs,
+ * smooth snow-valley foothill skirts, and atmospheric rock-to-glacier-to-snow ridge shading
+ * (ZERO isolated pointy cones or floating seams from any tilt angle!).
  */
-function createAlpineMassif(
-  radius: number,
-  height: number,
-  seed: number,
-  massifMat: THREE.Material,
-): THREE.Mesh {
-  const geo = new THREE.ConeGeometry(radius, height, 34, 12, true);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-  const colors = new Float32Array(pos.count * 3);
+function createContinuousAlpineRangeRing(options: {
+  rInner: number;
+  rCrest: number;
+  rOuter: number;
+  minHeight: number;
+  maxHeight: number;
+  seed: number;
+  snowYAt: (x: number, z: number) => number;
+  colors: {
+    skirt: string;
+    rockDark: string;
+    rockMid: string;
+    glacier: string;
+    snowCrest: string;
+  };
+  material: THREE.Material;
+  blendSkirtToSnow: boolean;
+}): THREE.Mesh {
+  const {
+    rInner,
+    rCrest,
+    rOuter,
+    minHeight,
+    maxHeight,
+    seed,
+    snowYAt,
+    colors: pal,
+    material,
+    blendSkirtToSnow,
+  } = options;
 
-  const cBase = new THREE.Color('#112036');
-  const cMidRock = new THREE.Color('#1f3452');
-  const cGlacier = new THREE.Color('#6f90b5');
-  const cSnowCrest = new THREE.Color('#c5daf0');
+  const segA = 160;
+  const segR = 11; // 0 = valley floor skirt -> 8 = mountain crest ridge -> 11 = back drop
+  const crestIdx = 8;
+
+  const verts: number[] = [];
+  const uvs: number[] = [];
+  const vColors: number[] = [];
+  const idx: number[] = [];
+
+  const cSkirt = new THREE.Color(pal.skirt);
+  const cRockDark = new THREE.Color(pal.rockDark);
+  const cRockMid = new THREE.Color(pal.rockMid);
+  const cGlacier = new THREE.Color(pal.glacier);
+  const cSnow = new THREE.Color(pal.snowCrest);
   const tmp = new THREE.Color();
 
-  for (let i = 0; i < pos.count; i += 1) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const dist = Math.hypot(x, z);
-    const tDown = THREE.MathUtils.clamp((height * 0.5 - y) / height, 0, 1);
-    const hNorm = 1 - tDown;
-    const theta = Math.atan2(z, x);
+  // Multi-harmonic continuous mountain ridgeline elevation (broad alpine massifs + sweeping saddles)
+  const ridgeProfile = (a: number): { h: number; ridgeOffset: number; snowBias: number } => {
+    // Organic ridged-multifractal alpine silhouette (broad sweeping ridges, no spiky needles)
+    const w1 = 0.5 + 0.5 * Math.sin(a * 3.0 + seed);
+    const w2 = 1.0 - Math.abs(Math.sin(a * 5.0 - seed * 1.3));
+    const w3 = 0.5 + 0.5 * Math.cos(a * 8.0 + seed * 2.1);
+    const w4 = 1.0 - Math.abs(Math.sin(a * 13.0 - seed * 0.7));
+    const w5 = 0.5 + 0.5 * Math.sin(a * 21.0 + seed * 3.4);
 
-    if (dist > 0.01) {
-      const ridge1 = Math.sin(theta * 3 + seed) * 0.22;
-      const ridge2 = Math.cos(theta * 6 - seed * 1.45) * 0.12;
-      const ridge3 = Math.sin(theta * 11 + seed * 2.1 + hNorm * 3.0) * 0.055;
-      const shoulder = Math.sin(theta * 2 + seed * 0.7) * 0.16 * Math.pow(tDown, 0.65);
-      const flare = 1 + Math.pow(tDown, 1.9) * 0.22;
-      const sr = flare * (1 + (ridge1 + ridge2 + ridge3 + shoulder) * Math.pow(tDown, 0.45));
-      const dy = (ridge1 * 0.45 + ridge2 * 0.35) * height * 0.14 * tDown * (1 - tDown * 0.5);
-      pos.setXYZ(i, x * sr, y + dy, z * sr);
+    let combined = w1 * 0.34 + Math.pow(w2, 1.35) * 0.30 + w3 * 0.18 + w4 * 0.12 + w5 * 0.06;
+
+    // Gentle scenic alpine valley pass directly behind the Snow Globe (a ≈ -PI/2) so Northern Lights shine wide!
+    const distFromNorth = Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2));
+    const auroraPassDip = Math.exp(-(distFromNorth * distFromNorth) / 0.28) * 0.32;
+    combined = THREE.MathUtils.clamp(combined * (1 - auroraPassDip), 0.12, 1.0);
+
+    const h = THREE.MathUtils.lerp(minHeight, maxHeight, combined);
+    // Natural meandering ridge line radius (pushes spurs forward & pulls glacial cirques back)
+    const ridgeOffset =
+      Math.sin(a * 6.0 + seed * 1.7) * 1.45 +
+      Math.cos(a * 11.0 - seed) * 0.72 +
+      Math.sin(a * 17.0 + seed * 2.3) * 0.32;
+    const snowBias = (w2 - 0.5) * 0.16 + (w4 - 0.5) * 0.10;
+    return { h, ridgeOffset, snowBias };
+  };
+
+  const ringStride = segA + 1;
+
+  for (let j = 0; j <= segR; j += 1) {
+    const isFront = j <= crestIdx;
+    const tFront = isFront ? j / crestIdx : 1 - (j - crestIdx) / (segR - crestIdx);
+
+    for (let s = 0; s <= segA; s += 1) {
+      const a = (s / segA) * Math.PI * 2;
+      const { h: crestH, ridgeOffset, snowBias } = ridgeProfile(a);
+
+      // Smooth cross-section radius from inner valley foot -> meandering crest -> outer back slope
+      let r: number;
+      if (isFront) {
+        r = THREE.MathUtils.lerp(rInner, rCrest + ridgeOffset, Math.pow(tFront, 0.92));
+      } else {
+        const tBack = (j - crestIdx) / (segR - crestIdx);
+        r = THREE.MathUtils.lerp(rCrest + ridgeOffset, rOuter, tBack);
+      }
+
+      // Lateral rocky buttresses/spurs descending down the front slopes toward the snow valley
+      const spurNoise =
+        Math.sin(a * 14.0 + seed + tFront * 2.2) * 0.55 +
+        Math.cos(a * 23.0 - seed * 1.5 + tFront * 3.1) * 0.28;
+      const spurLift = isFront ? spurNoise * Math.sin(tFront * Math.PI) * (crestH * 0.085) : 0;
+
+      // Concave alpine slope curve (gentle foothills rising gracefully into steeper upper snow ridges!)
+      const slopeCurve = Math.pow(tFront, 1.38);
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const floorY = snowYAt(Math.cos(a) * rInner, Math.sin(a) * rInner) - 0.18;
+      const y = isFront
+        ? floorY + crestH * slopeCurve + spurLift
+        : floorY + crestH * Math.pow(tFront, 1.15) - 1.2 * (1 - tFront);
+
+      verts.push(x, y, z);
+      uvs.push((s / segA) * 18.0, (j / segR) * 2.4);
+
+      // Rich layered vertex coloring: valley snow skirt -> alpine slate rock -> glacier blue -> moonlit snow ridge
+      const hNorm = THREE.MathUtils.clamp(slopeCurve + (spurNoise * 0.06) + snowBias * tFront, 0, 1);
+      const ridgeFacet = THREE.MathUtils.clamp(0.5 + spurNoise * 0.65, 0, 1);
+      const rockCol = tmp.copy(cRockDark).lerp(cRockMid, ridgeFacet * 0.8 + tFront * 0.2);
+
+      const glacierMix = THREE.MathUtils.smoothstep(hNorm, 0.36, 0.72);
+      const snowMix = THREE.MathUtils.smoothstep(hNorm, 0.62, 0.92);
+      rockCol.lerp(cGlacier, glacierMix * 0.85);
+      rockCol.lerp(cSnow, snowMix);
+
+      if (blendSkirtToSnow && isFront) {
+        // Blend bottom snow-skirt smoothly into the white snowy valley plain (ZERO harsh ground seam!)
+        const skirtBlend = 1 - THREE.MathUtils.smoothstep(tFront, 0.0, 0.24);
+        rockCol.lerp(cSkirt, skirtBlend);
+      }
+
+      vColors.push(rockCol.r, rockCol.g, rockCol.b);
     }
-
-    const ridgeSnowBoost =
-      Math.sin(theta * 3 + seed) * 0.10 +
-      Math.cos(theta * 6 - seed * 1.45) * 0.06 +
-      Math.sin(theta * 9 + seed) * 0.03;
-    const snowHeight = hNorm + ridgeSnowBoost;
-    const snowBlend = THREE.MathUtils.smoothstep(snowHeight, 0.40, 0.72);
-    const crestBlend = THREE.MathUtils.smoothstep(snowHeight, 0.66, 0.92);
-    const baseShade = THREE.MathUtils.smoothstep(hNorm, 0.0, 0.48);
-
-    tmp.copy(cBase).lerp(cMidRock, baseShade);
-    tmp.lerp(cGlacier, snowBlend * 0.85);
-    tmp.lerp(cSnowCrest, crestBlend);
-
-    colors[i * 3] = tmp.r;
-    colors[i * 3 + 1] = tmp.g;
-    colors[i * 3 + 2] = tmp.b;
   }
 
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  for (let j = 0; j < segR; j += 1) {
+    const row0 = j * ringStride;
+    const row1 = (j + 1) * ringStride;
+    for (let s = 0; s < segA; s += 1) {
+      const a = row0 + s;
+      const b = row0 + s + 1;
+      const c = row1 + s;
+      const d = row1 + s + 1;
+      // Verified inward-and-upward front-facing winding order!
+      idx.push(a, b, c);
+      idx.push(b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(vColors, 3));
+  geo.setIndex(idx);
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, massifMat);
-  mesh.position.y = height * 0.46;
-  return mesh;
+  return new THREE.Mesh(geo, material);
 }
 
 function createBrassLanternVisual(
@@ -302,7 +397,7 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
 
   const rings = 28;
   const segs = 72;
-  const outerR = 28;
+  const outerR = 26.5;
   const verts: number[] = [];
   const uvs: number[] = [];
   const idx: number[] = [];
@@ -311,12 +406,12 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     const r = Math.hypot(x, z);
     if (r < 2.65) return baseY - 0.015;
     const t = THREE.MathUtils.smoothstep(r, 2.65, 11.5);
-    const farRise = THREE.MathUtils.smoothstep(r, 11.5, 27.0) * 1.65;
+    const farRise = THREE.MathUtils.smoothstep(r, 11.5, 26.0) * 0.92;
     const drift =
-      (Math.sin(x * 0.38 + 0.6) * Math.cos(z * 0.34 - 0.4) * 0.36 +
-        Math.sin(x * 0.85 - z * 0.65) * 0.12) *
+      (Math.sin(x * 0.38 + 0.6) * Math.cos(z * 0.34 - 0.4) * 0.32 +
+        Math.sin(x * 0.85 - z * 0.65) * 0.11) *
       t;
-    const frontClear = z > 2.2 ? THREE.MathUtils.smoothstep(z, 2.2, 10.5) * 0.38 : 0;
+    const frontClear = z > 2.2 ? THREE.MathUtils.smoothstep(z, 2.2, 10.5) * 0.34 : 0;
     return baseY - 0.01 + drift + farRise - frontClear;
   };
 
@@ -355,32 +450,62 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
   snowTerrain.receiveShadow = true;
   visualGroup.add(snowTerrain);
 
-  // 2. Seamless Sculpted Alpine Mountain Range framing the untouched Northern Lights Aurora
-  const massifMat = new THREE.MeshStandardMaterial({
+  // 2. Continuous Sweeping 360° Two-Tier Alpine Mountain Range Horizon framing the Northern Lights Aurora!
+  // Replaces isolated conical peaks with grand natural multi-ridge horizon silhouettes at every camera tilt angle!
+  const nearRangeMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     normalMap: snowNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.7, 0.7),
     roughness: 0.84,
-    metalness: 0.05,
+    metalness: 0.04,
+  });
+  const farRangeMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.92,
+    metalness: 0.02,
   });
 
-  const mountainSpecs: Array<[number, number, number, number, number]> = [
-    [-17.2, -20.5, 8.4, 11.8, 0.7],
-    [-10.4, -22.8, 7.8, 10.6, 1.9],
-    [-4.2, -24.8, 6.8, 7.9, 2.8],
-    [1.8, -25.4, 6.4, 6.6, 3.6], // Open central alpine pass showcases the sweeping Northern Lights Aurora!
-    [7.8, -23.6, 7.6, 10.2, 4.7],
-    [14.2, -21.0, 8.6, 12.2, 5.9],
-    [20.2, -17.0, 7.4, 9.8, 7.1],
-    [-21.8, -13.2, 7.2, 9.4, 8.2],
-    [22.4, -8.5, 6.8, 8.2, 9.4],
-    [-22.6, -4.0, 6.5, 7.8, 10.6],
-  ];
-  for (const [mx, mz, rad, h, seed] of mountainSpecs) {
-    const peak = createAlpineMassif(rad, h, seed, massifMat);
-    peak.position.set(mx, baseY - 0.55, mz);
-    visualGroup.add(peak);
-  }
+  // Front sweeping snow-crested alpine foothills & main ridge (merges seamlessly into the snow valley plain!)
+  const nearAlpineRange = createContinuousAlpineRangeRing({
+    rInner: 23.6,
+    rCrest: 29.8,
+    rOuter: 34.5,
+    minHeight: 3.6,
+    maxHeight: 9.8,
+    seed: 1.25,
+    snowYAt: snowY,
+    colors: {
+      skirt: '#b4c9e0',
+      rockDark: '#122238',
+      rockMid: '#1f3654',
+      glacier: '#5e81a8',
+      snowCrest: '#bdd4ec',
+    },
+    material: nearRangeMat,
+    blendSkirtToSnow: true,
+  });
+  visualGroup.add(nearAlpineRange);
+
+  // Secondary distant misty high-alpine skyline rising softly behind the main ridge saddles for true depth!
+  const farAlpineRange = createContinuousAlpineRangeRing({
+    rInner: 30.2,
+    rCrest: 36.2,
+    rOuter: 40.0,
+    minHeight: 6.2,
+    maxHeight: 13.8,
+    seed: 4.15,
+    snowYAt: snowY,
+    colors: {
+      skirt: '#0c192c',
+      rockDark: '#0b182b',
+      rockMid: '#182d4a',
+      glacier: '#406086',
+      snowCrest: '#87a8cb',
+    },
+    material: farRangeMat,
+    blendSkirtToSnow: false,
+  });
+  visualGroup.add(farAlpineRange);
 
   // Cozy Glowing Alpine Valley Foothill Village + Warm Snow-Capped Valley Lamp Posts
   const brassMat = new THREE.MeshStandardMaterial({ color: '#dfb872', roughness: 0.24, metalness: 0.9 });
