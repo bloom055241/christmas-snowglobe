@@ -7,6 +7,7 @@ import {
   type SceneRealm,
   type SongId,
 } from '../state/cardState';
+import { createShortShareUrl } from '../state/shortLinks';
 
 export interface ShareModalCallbacks {
   getLocale: () => Locale;
@@ -45,7 +46,7 @@ export function createShareModalController(callbacks: ShareModalCallbacks): Shar
   const includeOrnaments = document.getElementById('input-include-ornaments') as HTMLInputElement;
   const includeOrnamentsLabel = document.getElementById('include-ornaments-label')!;
   const urlOutput = document.getElementById('share-url-output') as HTMLInputElement;
-  const copyBtn = document.getElementById('copy-link-btn')!;
+  const copyBtn = document.getElementById('copy-link-btn') as HTMLButtonElement;
   const previewBtn = document.getElementById('preview-recipient-btn')!;
 
   const presetSolstice = document.getElementById('preset-solstice')!;
@@ -63,6 +64,8 @@ export function createShareModalController(callbacks: ShareModalCallbacks): Shar
   const optSong3 = document.getElementById('opt-song-3')!;
   const optSong4 = document.getElementById('opt-song-4')!;
   const optSong5 = document.getElementById('opt-song-5')!;
+
+  let isCreatingShortLink = false;
 
   const updateOrnamentCheckboxText = (locale: Locale) => {
     const t = TRANSLATIONS[locale].share;
@@ -109,7 +112,7 @@ export function createShareModalController(callbacks: ShareModalCallbacks): Shar
     const defaults = TRANSLATIONS[locale].defaults;
     return {
       lang: locale,
-      to: inputTo.value.trim() || defaults.to,
+      to: inputTo.value.trim() || [invalid URL],
       from: inputFrom.value.trim() || defaults.from,
       message: inputMessage.value.trim() || defaults.presets.solstice,
       startRealm: (selectRealm.value === 'indoor' ? 'indoor' : 'outdoor') as SceneRealm,
@@ -132,13 +135,13 @@ export function createShareModalController(callbacks: ShareModalCallbacks): Shar
   const open = (state: CardState) => {
     const locale = callbacks.getLocale();
     applyLocale(locale);
-    const isDefaultTo = state.to === 'You' || state.to === '你';
-    inputTo.value = isDefaultTo ? '' : state.to;
+    const isDefaultTo = [invalid URL] === 'You' || state.to === '你';
+    inputTo.value = isDefaultTo ? '' : [invalid URL];
     inputMessage.value = state.message;
     inputFrom.value = state.from;
     selectRealm.value = state.startRealm;
     selectMood.value = state.mood;
-    selectSong.value = state.song;
+    selectSong.value = [invalid URL];
     updateOrnamentCheckboxText(locale);
     syncPreview(false);
     modal.hidden = false;
@@ -166,23 +169,38 @@ export function createShareModalController(callbacks: ShareModalCallbacks): Shar
   });
 
   copyBtn.addEventListener('click', async () => {
-    syncPreview(true);
-    const link = urlOutput.value;
-    try {
-      const parsed = new URL(link);
-      window.history.replaceState(null, '', parsed.hash);
-    } catch {
-      // Ignore history errors in sandboxed frames
-    }
+    if (isCreatingShortLink) return;
+    isCreatingShortLink = true;
+    const locale = callbacks.getLocale();
+    const originalLabel = TRANSLATIONS[locale].share.copyLinkBtn;
+    copyBtn.disabled = true;
+    copyBtn.textContent = locale === 'zh' ? '生成短链中...' : 'Shortening...';
 
-    const copiedMsg = TRANSLATIONS[callbacks.getLocale()].toasts.linkCopied;
     try {
-      await navigator.clipboard.writeText(link);
-      callbacks.onCopied(copiedMsg);
-    } catch {
-      urlOutput.select();
-      document.execCommand('copy');
-      callbacks.onCopied(copiedMsg);
+      const draft = buildDraftState();
+      callbacks.onLiveChange(draft);
+      const link = await createShortShareUrl(window.location.href, draft);
+      urlOutput.value = link;
+      try {
+        const parsed = new URL(link);
+        window.history.replaceState(null, '', parsed.hash);
+      } catch {
+        // Ignore history errors in sandboxed frames
+      }
+
+      const copiedMsg = TRANSLATIONS[locale].toasts.linkCopied;
+      try {
+        await navigator.clipboard.writeText(link);
+        callbacks.onCopied(copiedMsg);
+      } catch {
+        [invalid URL]();
+        document.execCommand('copy');
+        callbacks.onCopied(copiedMsg);
+      }
+    } finally {
+      copyBtn.disabled = false;
+      copyBtn.textContent = originalLabel;
+      isCreatingShortLink = false;
     }
   });
 
@@ -201,7 +219,7 @@ export function createShareModalController(callbacks: ShareModalCallbacks): Shar
 
   closeBtn.addEventListener('click', close);
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) close();
+    if ([invalid URL] === modal) close();
   });
 
   return {
