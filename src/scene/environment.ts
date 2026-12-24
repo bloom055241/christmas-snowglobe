@@ -340,124 +340,621 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
   table.updateMatrix();
   group.add(table);
 
-  // 5. Santa & 3-Reindeer Sleigh Silhouette + Trailing Golden Stardust (0 extra lights -> 0 shader recompile!)
+  // 5. Sculpted Heirloom Victorian Santa Sleigh + 4 Articulated Galloping Reindeer + Stardust Ribbon (0 extra lights!)
   const sleighGroup = new THREE.Group();
   sleighGroup.name = 'AuroraSantaSleigh';
   sleighGroup.visible = false;
   group.add(sleighGroup);
 
-  const sleighDarkMat = new THREE.MeshBasicMaterial({ color: '#1b1420' });
-  const sleighGoldMat = new THREE.MeshBasicMaterial({ color: '#f7d58b' });
-  const sleighCrimsonMat = new THREE.MeshBasicMaterial({ color: '#c42e42' });
-  const sleighGlowMat = new THREE.MeshBasicMaterial({ color: '#fff0bd' });
-  const rudolphNoseMat = new THREE.MeshBasicMaterial({ color: '#ff3d4e' });
+  // Soft additive glow sprite texture shared by sleigh carriage lantern & Rudolph's glowing ruby nose
+  const glowSpriteCanvas = document.createElement('canvas');
+  glowSpriteCanvas.width = 128;
+  glowSpriteCanvas.height = 128;
+  const gctx = glowSpriteCanvas.getContext('2d')!;
+  const gGrad = gctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  gGrad.addColorStop(0.0, 'rgba(255, 252, 240, 1.0)');
+  gGrad.addColorStop(0.26, 'rgba(255, 224, 158, 0.72)');
+  gGrad.addColorStop(0.58, 'rgba(255, 178, 96, 0.22)');
+  gGrad.addColorStop(1.0, 'rgba(255, 160, 80, 0.0)');
+  gctx.fillStyle = gGrad;
+  gctx.fillRect(0, 0, 128, 128);
+  const sleighGlowTex = new THREE.CanvasTexture(glowSpriteCanvas);
+  sleighGlowTex.colorSpace = THREE.SRGBColorSpace;
 
-  // Curved gilded sleigh runners & hull (aligned along +X forward direction)
+  // Sculpted PBR materials with balanced warm self-luminance so fine shapes read crisply against the midnight aurora
+  const sleighCrimsonMat = new THREE.MeshStandardMaterial({
+    color: '#b21e32',
+    emissive: '#590d18',
+    emissiveIntensity: 0.58,
+    roughness: 0.28,
+    metalness: 0.16,
+  });
+  const sleighVelvetMat = new THREE.MeshStandardMaterial({
+    color: '#6e1423',
+    emissive: '#2c070d',
+    emissiveIntensity: 0.45,
+    roughness: 0.82,
+    metalness: 0.04,
+  });
+  const sleighGoldMat = new THREE.MeshStandardMaterial({
+    color: '#f5d27e',
+    emissive: '#b5842e',
+    emissiveIntensity: 0.56,
+    roughness: 0.22,
+    metalness: 0.86,
+  });
+  const sleighWoodMat = new THREE.MeshStandardMaterial({
+    color: '#5a321c',
+    emissive: '#26140a',
+    emissiveIntensity: 0.42,
+    roughness: 0.65,
+    metalness: 0.08,
+  });
+  const santaFurMat = new THREE.MeshStandardMaterial({
+    color: '#fbf6ed',
+    emissive: '#cfc4b2',
+    emissiveIntensity: 0.44,
+    roughness: 0.88,
+    metalness: 0.0,
+  });
+  const santaSkinMat = new THREE.MeshStandardMaterial({
+    color: '#f5c2a2',
+    emissive: '#8f593e',
+    emissiveIntensity: 0.42,
+    roughness: 0.65,
+    metalness: 0.0,
+  });
+  const leatherDarkMat = new THREE.MeshStandardMaterial({
+    color: '#251a18',
+    emissive: '#100a09',
+    emissiveIntensity: 0.35,
+    roughness: 0.58,
+    metalness: 0.14,
+  });
+  const deerCoatMat = new THREE.MeshStandardMaterial({
+    color: '#9b643d',
+    emissive: '#4d2d17',
+    emissiveIntensity: 0.48,
+    roughness: 0.72,
+    metalness: 0.04,
+  });
+  const deerRuffMat = new THREE.MeshStandardMaterial({
+    color: '#ede0ca',
+    emissive: '#8e7c62',
+    emissiveIntensity: 0.42,
+    roughness: 0.86,
+    metalness: 0.0,
+  });
+  const antlerMat = new THREE.MeshStandardMaterial({
+    color: '#efe0be',
+    emissive: '#a48d62',
+    emissiveIntensity: 0.48,
+    roughness: 0.48,
+    metalness: 0.12,
+  });
+  const sackMat = new THREE.MeshStandardMaterial({
+    color: '#9e7a52',
+    emissive: '#4c3820',
+    emissiveIntensity: 0.4,
+    roughness: 0.9,
+    metalness: 0.0,
+  });
+  const giftEmeraldMat = new THREE.MeshStandardMaterial({
+    color: '#1f6e52',
+    emissive: '#0c3325',
+    emissiveIntensity: 0.46,
+    roughness: 0.42,
+    metalness: 0.12,
+  });
+  const giftSapphireMat = new THREE.MeshStandardMaterial({
+    color: '#285896',
+    emissive: '#11294a',
+    emissiveIntensity: 0.46,
+    roughness: 0.42,
+    metalness: 0.14,
+  });
+  const lanternCoreMat = new THREE.MeshBasicMaterial({ color: '#fff3c4' });
+  const rudolphNoseMat = new THREE.MeshBasicMaterial({ color: '#ff3648' });
+
+  const sleighMaterials: THREE.Material[] = [
+    sleighCrimsonMat,
+    sleighVelvetMat,
+    sleighGoldMat,
+    sleighWoodMat,
+    santaFurMat,
+    santaSkinMat,
+    leatherDarkMat,
+    deerCoatMat,
+    deerRuffMat,
+    antlerMat,
+    sackMat,
+    giftEmeraldMat,
+    giftSapphireMat,
+    lanternCoreMat,
+    rudolphNoseMat,
+  ];
+  const sleighGeos: THREE.BufferGeometry[] = [];
+  const trackSleighGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    sleighGeos.push(g);
+    return g;
+  };
+
+  // --- Baroque Victorian Carved Sleigh Hull (aligned along +X forward) ---
   const sleighHull = new THREE.Group();
-  for (const rz of [-0.26, 0.26]) {
-    const runnerPts = [
-      new THREE.Vector3(-0.78, -0.22, rz),
-      new THREE.Vector3(0.45, -0.22, rz),
-      new THREE.Vector3(0.82, -0.05, rz),
-      new THREE.Vector3(0.95, 0.14, rz),
-    ];
-    const runnerCurve = new THREE.CatmullRomCurve3(runnerPts);
+
+  // Swan-neck scrolled carved sleigh side-wall silhouette
+  const sideShape = new THREE.Shape();
+  sideShape.moveTo(-0.96, -0.06);
+  sideShape.bezierCurveTo(-1.12, 0.24, -1.04, 0.62, -0.78, 0.66);
+  sideShape.bezierCurveTo(-0.52, 0.68, -0.44, 0.34, -0.18, 0.28);
+  sideShape.bezierCurveTo(0.14, 0.22, 0.36, 0.32, 0.56, 0.48);
+  sideShape.bezierCurveTo(0.74, 0.62, 0.94, 0.54, 0.88, 0.36);
+  sideShape.bezierCurveTo(0.84, 0.24, 0.72, 0.16, 0.68, -0.04);
+  sideShape.bezierCurveTo(0.45, -0.18, -0.58, -0.2, -0.96, -0.06);
+
+  const sideWallGeo = trackSleighGeo(
+    new THREE.ExtrudeGeometry(sideShape, {
+      depth: 0.065,
+      bevelEnabled: true,
+      bevelThickness: 0.016,
+      bevelSize: 0.014,
+      bevelSegments: 2,
+      curveSegments: 18,
+    }),
+  );
+
+  // Gilded filigree rail tracing the upper Baroque S-curve of both side walls
+  const upperTrimCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.98, 0.22, 0),
+    new THREE.Vector3(-0.92, 0.58, 0),
+    new THREE.Vector3(-0.68, 0.62, 0),
+    new THREE.Vector3(-0.34, 0.34, 0),
+    new THREE.Vector3(0.06, 0.26, 0),
+    new THREE.Vector3(0.46, 0.42, 0),
+    new THREE.Vector3(0.78, 0.52, 0),
+    new THREE.Vector3(0.87, 0.39, 0),
+  ]);
+  const upperTrimGeo = trackSleighGeo(new THREE.TubeGeometry(upperTrimCurve, 28, 0.024, 7, false));
+
+  for (const sz of [-0.36, 0.36]) {
+    const panel = new THREE.Mesh(sideWallGeo, sleighCrimsonMat);
+    panel.position.z = sz - 0.0325;
+    sleighHull.add(panel);
+
+    const rail = new THREE.Mesh(upperTrimGeo, sleighGoldMat);
+    rail.position.z = sz + (sz > 0 ? 0.032 : -0.032);
+    sleighHull.add(rail);
+
+    // Ornate double-scroll forged gold iron runner
+    const runnerCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-1.12, -0.26, sz),
+      new THREE.Vector3(-0.96, -0.34, sz),
+      new THREE.Vector3(-0.3, -0.34, sz),
+      new THREE.Vector3(0.58, -0.33, sz),
+      new THREE.Vector3(1.02, -0.18, sz),
+      new THREE.Vector3(1.24, 0.08, sz),
+      new THREE.Vector3(1.18, 0.29, sz),
+      new THREE.Vector3(1.02, 0.26, sz),
+      new THREE.Vector3(1.05, 0.14, sz),
+    ]);
     const runnerMesh = new THREE.Mesh(
-      new THREE.TubeGeometry(runnerCurve, 14, 0.032, 6, false),
+      trackSleighGeo(new THREE.TubeGeometry(runnerCurve, 32, 0.03, 7, false)),
       sleighGoldMat,
     );
     sleighHull.add(runnerMesh);
+
+    // Three curved golden scroll struts supporting the sleigh body above the runners
+    for (const sx of [-0.62, 0.02, 0.56]) {
+      const strutCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(sx - 0.08, -0.33, sz),
+        new THREE.Vector3(sx + 0.04, -0.21, sz),
+        new THREE.Vector3(sx, -0.09, sz),
+      ]);
+      const strut = new THREE.Mesh(
+        trackSleighGeo(new THREE.TubeGeometry(strutCurve, 10, 0.02, 6, false)),
+        sleighGoldMat,
+      );
+      sleighHull.add(strut);
+    }
   }
-  const sledBody = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.36, 0.56), sleighCrimsonMat);
-  sledBody.position.set(-0.08, 0.04, 0);
-  const sledBack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.58), sleighGoldMat);
-  sledBack.position.set(-0.62, 0.24, 0);
-  sledBack.rotation.z = 0.28;
-  const sledProw = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.54), sleighGoldMat);
-  sledProw.position.set(0.54, 0.14, 0);
-  sledProw.rotation.z = -0.35;
-  const giftSack = new THREE.Mesh(new THREE.SphereGeometry(0.29, 10, 8), sleighDarkMat);
-  giftSack.scale.set(1.05, 0.92, 0.9);
-  giftSack.position.set(-0.34, 0.34, 0);
-  const santaTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 0.38, 8), sleighCrimsonMat);
-  santaTorso.position.set(0.12, 0.38, 0);
-  const santaHead = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), sleighGlowMat);
-  santaHead.position.set(0.14, 0.62, 0);
-  const santaHat = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.26, 8), sleighCrimsonMat);
-  santaHat.position.set(0.08, 0.78, 0);
-  santaHat.rotation.z = 0.42;
-  const lanternBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), sleighGlowMat);
-  lanternBeacon.position.set(0.68, 0.32, 0);
-  sleighHull.add(sledBody, sledBack, sledProw, giftSack, santaTorso, santaHead, santaHat, lanternBeacon);
-  sleighHull.position.x = -1.65;
-  sleighGroup.add(sleighHull);
 
-  // 3 Bounding Antlered Reindeer harnessed ahead of the sleigh
-  const reindeerList: THREE.Group[] = [];
-  const reindeerXOffsets = [0.05, 1.15, 2.25];
-  reindeerXOffsets.forEach((rx, idx) => {
-    const deer = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.42, 4, 8), sleighDarkMat);
-    torso.rotation.z = Math.PI / 2;
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.3, 6), sleighDarkMat);
-    neck.position.set(0.24, 0.19, 0);
-    neck.rotation.z = -0.45;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.12), sleighDarkMat);
-    head.position.set(0.36, 0.33, 0);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.022, 6, 12), sleighGoldMat);
-    collar.position.set(0.22, 0.14, 0);
-    collar.rotation.y = Math.PI / 2;
-
-    // Antlers
-    for (const az of [-0.07, 0.07]) {
-      const antler = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.28, 5), sleighGoldMat);
-      antler.position.set(0.32, 0.48, az);
-      antler.rotation.z = 0.22;
-      antler.rotation.x = az > 0 ? 0.32 : -0.32;
-      deer.add(antler);
-    }
-    // Fore & hind bounding legs
-    const legGeo = new THREE.CylinderGeometry(0.026, 0.02, 0.36, 5);
-    const legFL = new THREE.Mesh(legGeo, sleighDarkMat);
-    legFL.position.set(0.22, -0.2, 0.06);
-    legFL.rotation.z = 0.55;
-    const legBL = new THREE.Mesh(legGeo, sleighDarkMat);
-    legBL.position.set(-0.22, -0.2, -0.06);
-    legBL.rotation.z = -0.58;
-    deer.add(torso, neck, head, collar, legFL, legBL);
-
-    // Lead reindeer Rudolph gets a luminous ruby nose!
-    if (idx === 2) {
-      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), rudolphNoseMat);
-      nose.position.set(0.5, 0.34, 0);
-      deer.add(nose);
-    }
-
-    deer.position.set(rx, 0.06, idx === 1 ? 0.14 : -0.08);
-    sleighGroup.add(deer);
-    reindeerList.push(deer);
-  });
-
-  // Glowing golden reins connecting sleigh to reindeer team
-  const reinsPts = [
-    new THREE.Vector3(-1.05, 0.25, 0),
-    new THREE.Vector3(0.05, 0.18, 0),
-    new THREE.Vector3(1.15, 0.2, 0.08),
-    new THREE.Vector3(2.3, 0.24, -0.04),
-  ];
-  const reinsMesh = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(reinsPts), 16, 0.016, 5, false),
+  // Carved wooden chassis floor, curved prow front, scalloped back panel & tufted bench seat
+  const floorDeck = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(1.56, 0.1, 0.68)), sleighWoodMat);
+  floorDeck.position.set(-0.12, -0.1, 0);
+  const backPanel = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(0.1, 0.66, 0.7)), sleighCrimsonMat);
+  backPanel.position.set(-0.92, 0.26, 0);
+  backPanel.rotation.z = 0.24;
+  const prowFront = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(0.1, 0.54, 0.68)), sleighCrimsonMat);
+  prowFront.position.set(0.72, 0.2, 0);
+  prowFront.rotation.z = -0.38;
+  const benchSeat = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(0.46, 0.16, 0.66)), sleighVelvetMat);
+  benchSeat.position.set(0.06, 0.08, 0);
+  const benchBack = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(0.12, 0.38, 0.66)), sleighVelvetMat);
+  benchBack.position.set(-0.18, 0.28, 0);
+  benchBack.rotation.z = 0.18;
+  const crossbarFront = new THREE.Mesh(
+    trackSleighGeo(new THREE.CylinderGeometry(0.024, 0.024, 0.84, 8)),
     sleighGoldMat,
   );
-  sleighGroup.add(reinsMesh);
-  sleighGroup.scale.setScalar(1.06);
+  crossbarFront.rotation.x = Math.PI / 2;
+  crossbarFront.position.set(0.92, -0.19, 0);
+  sleighHull.add(floorDeck, backPanel, prowFront, benchSeat, benchBack, crossbarFront);
 
-  // Sweeping northern-sky arc visible BOTH behind the snow globe outdoors AND through the chalet panoramic window!
+  // Hanging Brass Carriage Lantern on curved prow arm + soft halo sprite
+  const lanternHook = new THREE.Mesh(
+    trackSleighGeo(
+      new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0.78, 0.42, 0.0),
+          new THREE.Vector3(0.98, 0.56, 0.0),
+          new THREE.Vector3(1.08, 0.46, 0.0),
+        ]),
+        12,
+        0.016,
+        6,
+        false,
+      ),
+    ),
+    sleighGoldMat,
+  );
+  const lanternCap = new THREE.Mesh(trackSleighGeo(new THREE.ConeGeometry(0.1, 0.08, 6)), sleighGoldMat);
+  lanternCap.position.set(1.08, 0.42, 0);
+  const lanternGlass = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.068, 0.056, 0.14, 6)), lanternCoreMat);
+  lanternGlass.position.set(1.08, 0.32, 0);
+  const lanternBase = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.062, 0.04, 0.04, 6)), sleighGoldMat);
+  lanternBase.position.set(1.08, 0.24, 0);
+  const lanternHaloMat = new THREE.SpriteMaterial({
+    map: sleighGlowTex,
+    color: '#ffd98a',
+    transparent: true,
+    opacity: 0.78,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  sleighMaterials.push(lanternHaloMat);
+  const lanternHalo = new THREE.Sprite(lanternHaloMat);
+  lanternHalo.position.set(1.08, 0.32, 0);
+  lanternHalo.scale.set(0.85, 0.85, 1);
+  sleighHull.add(lanternHook, lanternCap, lanternGlass, lanternBase, lanternHalo);
+
+  // Overstuffed Toy Sack + Wrapped Ribbon Presents in the back of the sleigh
+  const sackProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.28, 0.05),
+    new THREE.Vector2(0.36, 0.24),
+    new THREE.Vector2(0.31, 0.46),
+    new THREE.Vector2(0.13, 0.56),
+    new THREE.Vector2(0.21, 0.66),
+    new THREE.Vector2(0.14, 0.69),
+  ];
+  const toySack = new THREE.Mesh(trackSleighGeo(new THREE.LatheGeometry(sackProfile, 14)), sackMat);
+  toySack.position.set(-0.56, 0.06, -0.04);
+  toySack.rotation.z = 0.22;
+  const sackTie = new THREE.Mesh(trackSleighGeo(new THREE.TorusGeometry(0.14, 0.022, 6, 14)), sleighGoldMat);
+  sackTie.rotation.x = Math.PI / 2;
+  sackTie.position.set(-0.68, 0.58, -0.04);
+  sackTie.rotation.y = 0.22;
+  sleighHull.add(toySack, sackTie);
+
+  const addSleighGift = (
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    rz: number,
+  ) => {
+    const g = new THREE.Group();
+    const box = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(w, h, d)), mat);
+    const ribA = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(w + 0.015, h + 0.015, d * 0.22)), sleighGoldMat);
+    const ribB = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(w * 0.22, h + 0.015, d + 0.015)), sleighGoldMat);
+    g.add(box, ribA, ribB);
+    g.position.set(x, y, z);
+    g.rotation.z = rz;
+    sleighHull.add(g);
+  };
+  addSleighGift(-0.42, 0.36, 0.2, 0.24, 0.22, 0.22, giftEmeraldMat, -0.15);
+  addSleighGift(-0.76, 0.46, 0.16, 0.22, 0.2, 0.2, giftSapphireMat, 0.26);
+  addSleighGift(-0.34, 0.54, -0.18, 0.19, 0.19, 0.19, sleighCrimsonMat, 0.12);
+
+  // --- Expressive Sculpted Santa Claus (with waving arm, fur-trimmed coat, beard & drooping cap!) ---
+  const santaGroup = new THREE.Group();
+  santaGroup.position.set(0.14, 0.16, 0);
+
+  const coatProfile = [
+    new THREE.Vector2(0.0, 0.0),
+    new THREE.Vector2(0.27, 0.0),
+    new THREE.Vector2(0.25, 0.16),
+    new THREE.Vector2(0.22, 0.34),
+    new THREE.Vector2(0.15, 0.46),
+  ];
+  const santaCoat = new THREE.Mesh(trackSleighGeo(new THREE.LatheGeometry(coatProfile, 14)), sleighCrimsonMat);
+  const coatHem = new THREE.Mesh(trackSleighGeo(new THREE.TorusGeometry(0.26, 0.04, 8, 16)), santaFurMat);
+  coatHem.rotation.x = Math.PI / 2;
+  coatHem.position.y = 0.03;
+  const santaBelt = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.238, 0.246, 0.065, 14)), leatherDarkMat);
+  santaBelt.position.y = 0.18;
+  const beltBuckle = new THREE.Mesh(trackSleighGeo(new THREE.BoxGeometry(0.03, 0.085, 0.095)), sleighGoldMat);
+  beltBuckle.position.set(0.24, 0.18, 0);
+  const furCollar = new THREE.Mesh(trackSleighGeo(new THREE.TorusGeometry(0.145, 0.042, 8, 14)), santaFurMat);
+  furCollar.rotation.x = Math.PI / 2;
+  furCollar.position.y = 0.46;
+
+  // Head, rosy nose, lush layered snow-white beard & drooping pom-pom hat
+  const santaHead = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.135, 12, 10)), santaSkinMat);
+  santaHead.position.set(0.02, 0.58, 0);
+  const santaNose = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.032, 8, 8)), sleighCrimsonMat);
+  santaNose.position.set(0.15, 0.58, 0);
+  const beardMain = new THREE.Mesh(trackSleighGeo(new THREE.ConeGeometry(0.115, 0.24, 10)), santaFurMat);
+  beardMain.position.set(0.11, 0.46, 0);
+  beardMain.rotation.z = 0.28;
+  beardMain.rotation.x = Math.PI;
+  const beardCheekL = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.075, 8, 8)), santaFurMat);
+  beardCheekL.position.set(0.11, 0.52, 0.055);
+  const beardCheekR = beardCheekL.clone();
+  beardCheekR.position.z = -0.055;
+
+  const hatBrim = new THREE.Mesh(trackSleighGeo(new THREE.TorusGeometry(0.125, 0.036, 8, 14)), santaFurMat);
+  hatBrim.rotation.x = Math.PI / 2;
+  hatBrim.rotation.y = 0.18;
+  hatBrim.position.set(0.0, 0.67, 0);
+  const hatTailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.0, 0.68, 0),
+    new THREE.Vector3(-0.07, 0.84, 0),
+    new THREE.Vector3(-0.22, 0.86, 0),
+    new THREE.Vector3(-0.34, 0.76, 0),
+  ]);
+  const hatCone = new THREE.Mesh(trackSleighGeo(new THREE.TubeGeometry(hatTailCurve, 14, 0.072, 8, false)), sleighCrimsonMat);
+  const hatTip = new THREE.Mesh(trackSleighGeo(new THREE.ConeGeometry(0.072, 0.18, 8)), sleighCrimsonMat);
+  hatTip.position.set(-0.28, 0.81, 0);
+  hatTip.rotation.z = 2.0;
+  const hatPom = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.055, 8, 8)), santaFurMat);
+  hatPom.position.set(-0.36, 0.74, 0);
+
+  // Left arm holding the golden reins
+  const reinsArm = new THREE.Group();
+  reinsArm.position.set(0.06, 0.39, -0.16);
+  const rArmSleeve = new THREE.Mesh(trackSleighGeo(new THREE.CapsuleGeometry(0.055, 0.24, 5, 8)), sleighCrimsonMat);
+  rArmSleeve.rotation.z = Math.PI * 0.44;
+  rArmSleeve.position.set(0.14, -0.02, 0);
+  const rArmCuff = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.064, 0.064, 0.05, 8)), santaFurMat);
+  rArmCuff.rotation.z = Math.PI / 2;
+  rArmCuff.position.set(0.26, -0.04, 0);
+  const rArmMitten = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.055, 8, 8)), leatherDarkMat);
+  rArmMitten.position.set(0.32, -0.04, 0);
+  reinsArm.add(rArmSleeve, rArmCuff, rArmMitten);
+
+  // Right arm raised joyfully waving!
+  const santaWaveArm = new THREE.Group();
+  santaWaveArm.position.set(0.04, 0.41, 0.17);
+  const wArmSleeve = new THREE.Mesh(trackSleighGeo(new THREE.CapsuleGeometry(0.055, 0.25, 5, 8)), sleighCrimsonMat);
+  wArmSleeve.rotation.z = -0.58;
+  wArmSleeve.position.set(0.08, 0.14, 0.04);
+  const wArmCuff = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.064, 0.064, 0.05, 8)), santaFurMat);
+  wArmCuff.rotation.z = -0.58;
+  wArmCuff.position.set(0.15, 0.26, 0.06);
+  const wArmMitten = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.058, 8, 8)), leatherDarkMat);
+  wArmMitten.position.set(0.19, 0.32, 0.07);
+  santaWaveArm.add(wArmSleeve, wArmCuff, wArmMitten);
+
+  santaGroup.add(
+    santaCoat,
+    coatHem,
+    santaBelt,
+    beltBuckle,
+    furCollar,
+    santaHead,
+    santaNose,
+    beardMain,
+    beardCheekL,
+    beardCheekR,
+    hatBrim,
+    hatCone,
+    hatTip,
+    hatPom,
+    reinsArm,
+    santaWaveArm,
+  );
+  sleighHull.add(santaGroup);
+  sleighHull.position.x = -2.25;
+  sleighGroup.add(sleighHull);
+
+  // --- 4 Sculpted Articulated Galloping Reindeer (ending with glowing-nosed Rudolph in the lead!) ---
+  interface ReindeerRig {
+    root: THREE.Group;
+    frontLegL: THREE.Group;
+    frontLegR: THREE.Group;
+    hindLegL: THREE.Group;
+    hindLegR: THREE.Group;
+    headPivot: THREE.Group;
+    baseY: number;
+  }
+  const reindeerRigs: ReindeerRig[] = [];
+
+  const createArticulatedLeg = (isFront: boolean): THREE.Group => {
+    const legRoot = new THREE.Group();
+    const upper = new THREE.Mesh(
+      trackSleighGeo(new THREE.CapsuleGeometry(isFront ? 0.04 : 0.048, 0.2, 4, 7)),
+      deerCoatMat,
+    );
+    upper.position.y = -0.12;
+    const lower = new THREE.Mesh(
+      trackSleighGeo(new THREE.CapsuleGeometry(0.025, 0.22, 4, 7)),
+      deerCoatMat,
+    );
+    lower.position.set(isFront ? 0.05 : -0.05, -0.31, 0);
+    lower.rotation.z = isFront ? 0.32 : -0.28;
+    const hoof = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.028, 0.032, 0.048, 7)), leatherDarkMat);
+    hoof.position.set(isFront ? 0.09 : -0.09, -0.43, 0);
+    legRoot.add(upper, lower, hoof);
+    return legRoot;
+  };
+
+  const buildBranchedAntler = (side: number): THREE.Group => {
+    const ant = new THREE.Group();
+    const mainCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(-0.04, 0.14, side * 0.06),
+      new THREE.Vector3(-0.08, 0.28, side * 0.14),
+      new THREE.Vector3(-0.02, 0.42, side * 0.19),
+    ]);
+    ant.add(new THREE.Mesh(trackSleighGeo(new THREE.TubeGeometry(mainCurve, 12, 0.015, 5, false)), antlerMat));
+    // Three royal forked tines
+    const tineConfigs: Array<[THREE.Vector3, THREE.Vector3]> = [
+      [new THREE.Vector3(-0.03, 0.12, side * 0.05), new THREE.Vector3(0.09, 0.22, side * 0.08)],
+      [new THREE.Vector3(-0.07, 0.25, side * 0.13), new THREE.Vector3(0.04, 0.37, side * 0.17)],
+      [new THREE.Vector3(-0.05, 0.34, side * 0.16), new THREE.Vector3(-0.14, 0.45, side * 0.22)],
+    ];
+    for (const [p0, p1] of tineConfigs) {
+      const tineCurve = new THREE.CatmullRomCurve3([p0, p0.clone().lerp(p1, 0.55).add(new THREE.Vector3(0, 0.02, 0)), p1]);
+      ant.add(new THREE.Mesh(trackSleighGeo(new THREE.TubeGeometry(tineCurve, 6, 0.011, 5, false)), antlerMat));
+    }
+    return ant;
+  };
+
+  const reindeerSlots: Array<{ x: number; y: number; z: number; isRudolph: boolean }> = [
+    { x: -0.35, y: 0.06, z: 0.17, isRudolph: false },
+    { x: 0.92, y: 0.12, z: -0.15, isRudolph: false },
+    { x: 2.18, y: 0.16, z: 0.13, isRudolph: false },
+    { x: 3.45, y: 0.22, z: -0.02, isRudolph: true },
+  ];
+
+  reindeerSlots.forEach((slot) => {
+    const deer = new THREE.Group();
+
+    // Sculpted athletic chest, waist, haunch & fluffy cream belly/tail
+    const chest = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.175, 12, 10)), deerCoatMat);
+    chest.scale.set(1.25, 0.94, 0.84);
+    chest.position.set(0.15, 0.02, 0);
+    const barrel = new THREE.Mesh(trackSleighGeo(new THREE.CapsuleGeometry(0.14, 0.44, 6, 10)), deerCoatMat);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(-0.02, 0.01, 0);
+    const haunch = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.165, 12, 10)), deerCoatMat);
+    haunch.scale.set(1.18, 0.96, 0.82);
+    haunch.position.set(-0.26, 0.02, 0);
+    const chestRuff = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.145, 10, 8)), deerRuffMat);
+    chestRuff.scale.set(0.95, 1.05, 0.86);
+    chestRuff.position.set(0.24, 0.09, 0);
+    const tail = new THREE.Mesh(trackSleighGeo(new THREE.ConeGeometry(0.055, 0.16, 7)), deerRuffMat);
+    tail.position.set(-0.45, 0.11, 0);
+    tail.rotation.z = 0.82;
+
+    // Crimson saddle blanket & gilded jingle-bell harness collar
+    const blanket = new THREE.Mesh(
+      trackSleighGeo(new THREE.CylinderGeometry(0.154, 0.154, 0.26, 12, 1, false, -Math.PI * 0.45, Math.PI * 0.9)),
+      sleighCrimsonMat,
+    );
+    blanket.rotation.z = Math.PI / 2;
+    blanket.position.set(-0.04, 0.03, 0);
+    const harnessRing = new THREE.Mesh(trackSleighGeo(new THREE.TorusGeometry(0.155, 0.024, 7, 14)), sleighCrimsonMat);
+    harnessRing.rotation.y = Math.PI / 2;
+    harnessRing.rotation.x = 0.24;
+    harnessRing.position.set(0.24, 0.09, 0);
+    for (let b = 0; b < 5; b += 1) {
+      const a = (b / 5) * Math.PI * 2;
+      const bell = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.026, 7, 7)), sleighGoldMat);
+      bell.position.set(0.25, 0.09 + Math.sin(a) * 0.158, Math.cos(a) * 0.158);
+      deer.add(bell);
+    }
+
+    // Arched neck + sculpted head + snout + ears + crowned branched antlers
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0.26, 0.14, 0);
+    const neck = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.072, 0.112, 0.34, 10)), deerCoatMat);
+    neck.position.set(0.08, 0.12, 0);
+    neck.rotation.z = -0.44;
+    const cranium = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.1, 10, 8)), deerCoatMat);
+    cranium.scale.set(1.22, 0.88, 0.82);
+    cranium.position.set(0.19, 0.29, 0);
+    const muzzle = new THREE.Mesh(trackSleighGeo(new THREE.CylinderGeometry(0.044, 0.068, 0.18, 8)), deerCoatMat);
+    muzzle.rotation.z = Math.PI / 2 + 0.16;
+    muzzle.position.set(0.32, 0.26, 0);
+    for (const ez of [-0.075, 0.075]) {
+      const ear = new THREE.Mesh(trackSleighGeo(new THREE.ConeGeometry(0.032, 0.12, 6)), deerCoatMat);
+      ear.position.set(0.13, 0.37, ez);
+      ear.rotation.z = 0.72;
+      ear.rotation.x = ez > 0 ? 0.45 : -0.45;
+      headPivot.add(ear);
+    }
+    const antlerL = buildBranchedAntler(1);
+    antlerL.position.set(0.17, 0.36, 0.04);
+    const antlerR = buildBranchedAntler(-1);
+    antlerR.position.set(0.17, 0.36, -0.04);
+    headPivot.add(neck, cranium, muzzle, antlerL, antlerR);
+
+    if (slot.isRudolph) {
+      const nose = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.056, 10, 8)), rudolphNoseMat);
+      nose.position.set(0.42, 0.25, 0);
+      const rudolphHaloMat = new THREE.SpriteMaterial({
+        map: sleighGlowTex,
+        color: '#ff4d5c',
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      sleighMaterials.push(rudolphHaloMat);
+      const rudolphHalo = new THREE.Sprite(rudolphHaloMat);
+      rudolphHalo.position.set(0.43, 0.25, 0);
+      rudolphHalo.scale.set(0.68, 0.68, 1);
+      headPivot.add(nose, rudolphHalo);
+    } else {
+      const nose = new THREE.Mesh(trackSleighGeo(new THREE.SphereGeometry(0.034, 8, 8)), leatherDarkMat);
+      nose.position.set(0.41, 0.25, 0);
+      headPivot.add(nose);
+    }
+
+    // 4 Articulated Legs
+    const frontLegL = createArticulatedLeg(true);
+    frontLegL.position.set(0.22, -0.05, 0.09);
+    const frontLegR = createArticulatedLeg(true);
+    frontLegR.position.set(0.22, -0.05, -0.09);
+    const hindLegL = createArticulatedLeg(false);
+    hindLegL.position.set(-0.27, -0.04, 0.09);
+    const hindLegR = createArticulatedLeg(false);
+    hindLegR.position.set(-0.27, -0.04, -0.09);
+
+    deer.add(chest, barrel, haunch, chestRuff, tail, blanket, harnessRing, headPivot, frontLegL, frontLegR, hindLegL, hindLegR);
+    deer.position.set(slot.x, slot.y, slot.z);
+    sleighGroup.add(deer);
+
+    reindeerRigs.push({
+      root: deer,
+      frontLegL,
+      frontLegR,
+      hindLegL,
+      hindLegR,
+      headPivot,
+      baseY: slot.y,
+    });
+  });
+
+  // Sweeping double catenary golden reins from Santa's hands through all 4 reindeer collars
+  for (const rzSign of [-1, 1]) {
+    const reinsPts = [
+      new THREE.Vector3(-1.75, 0.5, rzSign * 0.14),
+      new THREE.Vector3(-1.05, 0.26, rzSign * 0.16),
+      new THREE.Vector3(-0.1, 0.18, 0.17 + rzSign * 0.11),
+      new THREE.Vector3(1.16, 0.24, -0.15 + rzSign * 0.11),
+      new THREE.Vector3(2.42, 0.28, 0.13 + rzSign * 0.11),
+      new THREE.Vector3(3.69, 0.34, -0.02 + rzSign * 0.1),
+    ];
+    const reinLine = new THREE.Mesh(
+      trackSleighGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(reinsPts), 30, 0.013, 5, false)),
+      sleighGoldMat,
+    );
+    sleighGroup.add(reinLine);
+  }
+  sleighGroup.scale.setScalar(1.18);
+
+  // Sweeping northern-sky arc kept cleanly inside the upper aurora sky (zero top-edge clipping on 16:9 / 16:10!)
   const sleighArc = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-21.5, 7.6, -18.5),
-    new THREE.Vector3(-10.5, 9.0, -22.8),
-    new THREE.Vector3(0.2, 9.3, -23.6),
-    new THREE.Vector3(10.5, 8.2, -21.8),
+    new THREE.Vector3(-22.0, 6.4, -18.5),
+    new THREE.Vector3(-10.5, 7.6, -22.6),
+    new THREE.Vector3(0.4, 7.85, -23.4),
+    new THREE.Vector3(10.8, 7.1, -21.6),
     new THREE.Vector3(18.8, 4.9, -17.4),
     new THREE.Vector3(25.2, 3.6, -8.5),
   ]);
@@ -469,8 +966,8 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
   let nextAutoSleighTimer = 16.0;
   let sleighDustAccum = 0;
 
-  // Golden Stardust Ribbon emitted behind the gliding sleigh
-  const sleighDustMax = 140;
+  // Lush Sparkling Golden & Ice-Starlight Ribbon emitted behind the gliding sleigh runners
+  const sleighDustMax = 240;
   const sdPos = new Float32Array(sleighDustMax * 3);
   const sdVel = new Float32Array(sleighDustMax * 3);
   const sdLife = new Float32Array(sleighDustMax);
@@ -509,9 +1006,12 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
         vec2 p = gl_PointCoord - 0.5;
         float d = length(p);
         if (d > 0.5) discard;
-        float star = exp(-d * d * 24.0) + smoothstep(0.45, 0.0, d) * 0.42;
-        vec3 col = mix(vec3(0.95, 0.72, 0.34), vec3(1.0, 0.96, 0.82), smoothstep(0.2, 0.85, vLife));
-        gl_FragColor = vec4(col * star * 1.4, star * vLife);
+        float core = exp(-d * d * 26.0);
+        float flare = max(0.0, 1.0 - abs(p.x) * 14.0) * max(0.0, 1.0 - abs(p.y) * 3.0) * 0.45
+                    + max(0.0, 1.0 - abs(p.y) * 14.0) * max(0.0, 1.0 - abs(p.x) * 3.0) * 0.45;
+        float star = core + flare + smoothstep(0.45, 0.0, d) * 0.35;
+        vec3 col = mix(vec3(0.98, 0.74, 0.34), vec3(1.0, 0.97, 0.85), smoothstep(0.25, 0.85, vLife));
+        gl_FragColor = vec4(col * star * 1.45, star * vLife);
       }
     `,
   });
@@ -522,16 +1022,15 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
   const emitSleighDust = (origin: THREE.Vector3, count: number) => {
     for (let i = 0; i < count; i += 1) {
       const idx = sdCursor++ % sleighDustMax;
-      sdPos[idx * 3] = origin.x + (Math.random() - 0.5) * 0.75;
-      sdPos[idx * 3 + 1] = origin.y + (Math.random() - 0.5) * 0.45;
-      sdPos[idx * 3 + 2] = origin.z + (Math.random() - 0.5) * 0.75;
-      sdVel[idx * 3] = (Math.random() - 0.5) * 0.45;
-      sdVel[idx * 3 + 1] = -0.38 - Math.random() * 0.42;
-      sdVel[idx * 3 + 2] = (Math.random() - 0.5) * 0.45;
-      const ml = 1.6 + Math.random() * 1.2;
-      sdMaxLife[idx] = ml;
+      sdPos[idx * 3] = origin.x + (Math.random() - 0.5) * 0.95;
+      sdPos[idx * 3 + 1] = origin.y + (Math.random() - 0.5) * 0.55;
+      sdPos[idx * 3 + 2] = origin.z + (Math.random() - 0.5) * 0.95;
+      sdVel[idx * 3] = (Math.random() - 0.5) * 0.5;
+      sdVel[idx * 3 + 1] = -0.42 - Math.random() * 0.48;
+      sdVel[idx * 3 + 2] = (Math.random() - 0.5) * 0.5;
+      sdMaxLife[idx] = 1.9 + Math.random() * 1.3;
       sdLife[idx] = 1.0;
-      sdSize[idx] = 2.6 + Math.random() * 3.8;
+      sdSize[idx] = 2.8 + Math.random() * 4.2;
     }
   };
 
@@ -641,8 +1140,16 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
     }
   };
 
-  // 7. Grand 3D Aurora Fireworks Show (1,400 additive willow-peony sparks, 1 draw call, 0 PointLights!)
-  const FW_MAX = 1400;
+  // 7. Symphonic 6-Type, 24-Shell Rising-Rocket 3D Aurora Fireworks Show (5,200 sparks, 1 draw call, 0 PointLights!)
+  type FireworkKind =
+    | 'chrysanthemum'
+    | 'willow'
+    | 'saturn-ring'
+    | 'heart'
+    | 'christmas-star'
+    | 'brocade-crackle';
+
+  const FW_MAX = 5200;
   const fwPos = new Float32Array(FW_MAX * 3);
   const fwVel = new Float32Array(FW_MAX * 3);
   const fwColor = new Float32Array(FW_MAX * 3);
@@ -650,17 +1157,30 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
   const fwMaxAge = new Float32Array(FW_MAX);
   const fwSize = new Float32Array(FW_MAX);
   const fwSeed = new Float32Array(FW_MAX);
+  const fwDrag = new Float32Array(FW_MAX);
+  const fwGrav = new Float32Array(FW_MAX);
+  const fwStrobe = new Float32Array(FW_MAX);
   let fwCursor = 0;
 
   interface ScheduledShell {
     delay: number;
     origin: THREE.Vector3;
+    kind: FireworkKind;
     primary: THREE.Color;
     secondary: THREE.Color;
-    count: number;
-    speed: number;
+    scale: number;
+    withRocket: boolean;
+  }
+  interface ActiveRocket {
+    start: THREE.Vector3;
+    target: THREE.Vector3;
+    age: number;
+    duration: number;
+    shell: ScheduledShell;
+    trailAccum: number;
   }
   const fwQueue: ScheduledShell[] = [];
+  const fwRockets: ActiveRocket[] = [];
 
   const fwGeo = new THREE.BufferGeometry();
   fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3));
@@ -668,6 +1188,7 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
   fwGeo.setAttribute('aLife', new THREE.BufferAttribute(fwAge, 1));
   fwGeo.setAttribute('aSize', new THREE.BufferAttribute(fwSize, 1));
   fwGeo.setAttribute('aSeed', new THREE.BufferAttribute(fwSeed, 1));
+  fwGeo.setAttribute('aStrobe', new THREE.BufferAttribute(fwStrobe, 1));
 
   const fwUniforms = {
     uTime: { value: 0 },
@@ -683,16 +1204,19 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
       attribute float aLife;
       attribute float aSize;
       attribute float aSeed;
+      attribute float aStrobe;
       uniform float uTime;
       uniform float uPixelRatio;
       varying vec3 vColor;
       varying float vAlpha;
       void main() {
         vColor = aColor;
-        float twinkle = 0.68 + 0.32 * sin(uTime * 19.0 + aSeed * 31.0);
-        vAlpha = aLife * twinkle;
+        float baseTwinkle = 0.72 + 0.28 * sin(uTime * 16.0 + aSeed * 37.0);
+        float crackle = step(0.32, sin(uTime * 42.0 + aSeed * 91.0) * 0.5 + 0.5);
+        float flicker = mix(baseTwinkle, crackle * 1.35, aStrobe * smoothstep(0.85, 0.15, aLife));
+        vAlpha = aLife * flicker;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = aSize * uPixelRatio * (26.0 / max(2.0, -mv.z)) * (0.45 + 0.75 * aLife);
+        gl_PointSize = aSize * uPixelRatio * (27.0 / max(2.0, -mv.z)) * (0.38 + 0.82 * aLife);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -705,10 +1229,10 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
         float d = length(p);
         if (d > 0.5) discard;
         float core = exp(-d * d * 24.0);
-        float flare = max(0.0, 1.0 - abs(p.x) * 14.0) * max(0.0, 1.0 - abs(p.y) * 3.0) * 0.45
-                    + max(0.0, 1.0 - abs(p.y) * 14.0) * max(0.0, 1.0 - abs(p.x) * 3.0) * 0.45;
-        float halo = smoothstep(0.5, 0.0, d) * 0.42;
-        vec3 hdr = mix(vColor, vec3(1.0, 0.98, 0.92), core * 0.55) * (core * 1.9 + flare + halo);
+        float flare = max(0.0, 1.0 - abs(p.x) * 14.0) * max(0.0, 1.0 - abs(p.y) * 3.0) * 0.5
+                    + max(0.0, 1.0 - abs(p.y) * 14.0) * max(0.0, 1.0 - abs(p.x) * 3.0) * 0.5;
+        float halo = smoothstep(0.5, 0.0, d) * 0.44;
+        vec3 hdr = mix(vColor, vec3(1.0, 0.98, 0.92), core * 0.58) * (core * 2.0 + flare + halo);
         gl_FragColor = vec4(hdr, (core + halo) * vAlpha);
       }
     `,
@@ -717,37 +1241,356 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
   fireworksPoints.frustumCulled = false;
   group.add(fireworksPoints);
 
+  const emitSpark = (
+    px: number,
+    py: number,
+    pz: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    col: THREE.Color,
+    lifeSec: number,
+    size: number,
+    dragRate = 1.45,
+    gravity = 1.55,
+    strobe = 0,
+  ) => {
+    const idx = fwCursor++ % FW_MAX;
+    fwPos[idx * 3] = px;
+    fwPos[idx * 3 + 1] = py;
+    fwPos[idx * 3 + 2] = pz;
+    fwVel[idx * 3] = vx;
+    fwVel[idx * 3 + 1] = vy;
+    fwVel[idx * 3 + 2] = vz;
+    fwColor[idx * 3] = col.r;
+    fwColor[idx * 3 + 1] = col.g;
+    fwColor[idx * 3 + 2] = col.b;
+    fwMaxAge[idx] = lifeSec;
+    fwAge[idx] = 1.0;
+    fwSize[idx] = size;
+    fwSeed[idx] = Math.random();
+    fwDrag[idx] = dragRate;
+    fwGrav[idx] = gravity;
+    fwStrobe[idx] = strobe;
+  };
+
+  // Orient 2D shaped shells (heart / christmas-star / saturn-ring) toward the viewer smoothly!
+  const buildViewerBasis = (origin: THREE.Vector3) => {
+    const toViewer = new THREE.Vector3(-origin.x, 1.5 - origin.y, 4.0 - origin.z).normalize();
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(worldUp, toViewer).normalize();
+    const up = new THREE.Vector3().crossVectors(toViewer, right).normalize();
+    return { right, up, forward: toViewer };
+  };
+
   const detonateFireworkShell = (shell: ScheduledShell) => {
+    const { origin, primary, secondary, scale, kind } = shell;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < shell.count; i += 1) {
-      const idx = fwCursor++ % FW_MAX;
-      // Inner glittering heart + outer willow peony shell
-      const isInner = i < shell.count * 0.25;
-      const frac = isInner
-        ? (i + 0.5) / (shell.count * 0.25)
-        : (i - shell.count * 0.25 + 0.5) / (shell.count * 0.75);
-      const yDir = 1 - 2 * frac;
+    const whiteFlash = new THREE.Color('#fff9ea');
+
+    // Luminous center flash sparks for every shell
+    for (let f = 0; f < 14; f += 1) {
+      const a = Math.random() * Math.PI * 2;
+      const b = (Math.random() - 0.5) * Math.PI;
+      const sp = 0.8 + Math.random() * 1.4;
+      emitSpark(
+        origin.x,
+        origin.y,
+        origin.z,
+        Math.cos(a) * Math.cos(b) * sp,
+        Math.sin(b) * sp,
+        Math.sin(a) * Math.cos(b) * sp,
+        whiteFlash,
+        0.55 + Math.random() * 0.25,
+        7.5 * scale,
+        2.8,
+        0.3,
+        0,
+      );
+    }
+
+    if (kind === 'chrysanthemum') {
+      // Crisp radial comet streaks (56 rays x 4 trailing beads each = 224 sparks!)
+      const rays = 58;
+      for (let i = 0; i < rays; i += 1) {
+        const yDir = 1 - ((i + 0.5) / rays) * 2;
+        const rPlane = Math.sqrt(Math.max(0, 1 - yDir * yDir));
+        const theta = goldenAngle * i + Math.random() * 0.14;
+        const dx = Math.cos(theta) * rPlane;
+        const dy = yDir;
+        const dz = Math.sin(theta) * rPlane;
+        const baseSpd = (5.8 + Math.random() * 0.9) * scale;
+        for (let t = 0; t < 4; t += 1) {
+          const factor = 1 - t * 0.16;
+          const col = t === 0 ? primary : t === 1 ? primary : secondary;
+          emitSpark(
+            origin.x,
+            origin.y,
+            origin.z,
+            dx * baseSpd * factor,
+            dy * baseSpd * factor + 0.55,
+            dz * baseSpd * factor,
+            col,
+            (2.4 - t * 0.25) + Math.random() * 0.45,
+            (t === 0 ? 6.2 : 4.2 - t * 0.65) * scale,
+            1.42,
+            1.55,
+            t === 0 ? 0.25 : 0,
+          );
+        }
+      }
+      // Inner jewel pistil core
+      for (let k = 0; k < 36; k += 1) {
+        const yDir = 1 - ((k + 0.5) / 36) * 2;
+        const rPlane = Math.sqrt(Math.max(0, 1 - yDir * yDir));
+        const th = goldenAngle * k;
+        const sp = 2.9 * scale;
+        emitSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          Math.cos(th) * rPlane * sp,
+          yDir * sp + 0.4,
+          Math.sin(th) * rPlane * sp,
+          secondary,
+          1.7 + Math.random() * 0.5,
+          4.8 * scale,
+          1.6,
+          1.1,
+          0.6,
+        );
+      }
+      return;
+    }
+
+    if (kind === 'willow') {
+      // Long-drifting weeping liquid-gold willow curtains (44 drooping strands x 5 trailing sparks!)
+      const strands = 46;
+      for (let i = 0; i < strands; i += 1) {
+        const yDir = 0.85 - ((i + 0.5) / strands) * 1.45;
+        const rPlane = Math.sqrt(Math.max(0.04, 1 - Math.min(0.96, yDir * yDir)));
+        const th = goldenAngle * i + Math.random() * 0.2;
+        const dx = Math.cos(th) * rPlane;
+        const dy = yDir;
+        const dz = Math.sin(th) * rPlane;
+        const baseSpd = (4.9 + Math.random() * 1.1) * scale;
+        for (let t = 0; t < 5; t += 1) {
+          const f = 1 - t * 0.14;
+          emitSpark(
+            origin.x,
+            origin.y,
+            origin.z,
+            dx * baseSpd * f,
+            dy * baseSpd * f + 0.9,
+            dz * baseSpd * f,
+            t < 2 ? primary : secondary,
+            3.35 + Math.random() * 0.95 - t * 0.18,
+            (5.4 - t * 0.6) * scale,
+            1.65,
+            2.18,
+            t === 0 ? 0.4 : 0.15,
+          );
+        }
+      }
+      return;
+    }
+
+    if (kind === 'saturn-ring') {
+      // Tilted luminous planetary Saturn Ring + contrasting inner jewel sphere!
+      const { right, up, forward } = buildViewerBasis(origin);
+      const tiltAngle = 0.42 + (Math.random() - 0.5) * 0.4;
+      const ringNormal = up.clone().multiplyScalar(Math.cos(tiltAngle)).addScaledVector(forward, Math.sin(tiltAngle)).normalize();
+      const ringU = right.clone().normalize();
+      const ringV = new THREE.Vector3().crossVectors(ringNormal, ringU).normalize();
+
+      const ringPts = 92;
+      for (let i = 0; i < ringPts; i += 1) {
+        const a = (i / ringPts) * Math.PI * 2;
+        const dir = ringU.clone().multiplyScalar(Math.cos(a)).addScaledVector(ringV, Math.sin(a));
+        const sp = (6.3 + (Math.random() - 0.5) * 0.35) * scale;
+        emitSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          dir.x * sp,
+          dir.y * sp + 0.45,
+          dir.z * sp,
+          primary,
+          2.65 + Math.random() * 0.45,
+          6.0 * scale,
+          1.45,
+          1.25,
+          0.35,
+        );
+      }
+      // Contrasting glowing core sphere inside the ring
+      for (let k = 0; k < 84; k += 1) {
+        const yDir = 1 - ((k + 0.5) / 84) * 2;
+        const rPlane = Math.sqrt(Math.max(0, 1 - yDir * yDir));
+        const th = goldenAngle * k;
+        const sp = (3.1 + Math.random() * 0.5) * scale;
+        emitSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          Math.cos(th) * rPlane * sp,
+          yDir * sp + 0.45,
+          Math.sin(th) * rPlane * sp,
+          secondary,
+          2.25 + Math.random() * 0.55,
+          5.2 * scale,
+          1.5,
+          1.2,
+          0.55,
+        );
+      }
+      return;
+    }
+
+    if (kind === 'heart') {
+      // Crisp romantic parametric 3D Heart facing the viewer + inner golden mini-heart!
+      const { right, up, forward } = buildViewerBasis(origin);
+      const emitHeartRing = (count: number, spdScale: number, col: THREE.Color, size: number) => {
+        for (let i = 0; i < count; i += 1) {
+          const t = (i / count) * Math.PI * 2;
+          const hx = (16 * Math.pow(Math.sin(t), 3)) / 16;
+          const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16;
+          const v = right
+            .clone()
+            .multiplyScalar(hx * spdScale)
+            .addScaledVector(up, hy * spdScale)
+            .addScaledVector(forward, (Math.random() - 0.5) * 0.45);
+          emitSpark(
+            origin.x,
+            origin.y,
+            origin.z,
+            v.x,
+            v.y + 0.55,
+            v.z,
+            col,
+            2.85 + Math.random() * 0.45,
+            size * scale,
+            1.52,
+            0.95,
+            0.35,
+          );
+        }
+      };
+      emitHeartRing(116, 6.2 * scale, primary, 6.4);
+      emitHeartRing(54, 3.6 * scale, secondary, 4.8);
+      return;
+    }
+
+    if (kind === 'christmas-star') {
+      // Crisp 5-Point Christmas Star outline + glittering inner starburst!
+      const { right, up, forward } = buildViewerBasis(origin);
+      const starVerts: Array<[number, number]> = [];
+      for (let i = 0; i < 10; i += 1) {
+        const angle = (i * Math.PI) / 5 + Math.PI / 2;
+        const rad = i % 2 === 0 ? 1.0 : 0.42;
+        starVerts.push([Math.cos(angle) * rad, Math.sin(angle) * rad]);
+      }
+      const perEdge = 13;
+      for (let e = 0; e < 10; e += 1) {
+        const [x0, y0] = starVerts[e];
+        const [x1, y1] = starVerts[(e + 1) % 10];
+        for (let s = 0; s < perEdge; s += 1) {
+          const f = s / perEdge;
+          const sx = THREE.MathUtils.lerp(x0, x1, f);
+          const sy = THREE.MathUtils.lerp(y0, y1, f);
+          const sp = 6.5 * scale;
+          const v = right
+            .clone()
+            .multiplyScalar(sx * sp)
+            .addScaledVector(up, sy * sp)
+            .addScaledVector(forward, (Math.random() - 0.5) * 0.4);
+          emitSpark(
+            origin.x,
+            origin.y,
+            origin.z,
+            v.x,
+            v.y + 0.55,
+            v.z,
+            s % 3 === 0 ? secondary : primary,
+            2.7 + Math.random() * 0.5,
+            (s === 0 ? 7.2 : 5.4) * scale,
+            1.52,
+            1.02,
+            0.55,
+          );
+        }
+      }
+      // Radiating inner glitter dust
+      for (let k = 0; k < 42; k += 1) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (1.8 + Math.random() * 2.2) * scale;
+        const v = right.clone().multiplyScalar(Math.cos(a) * sp).addScaledVector(up, Math.sin(a) * sp);
+        emitSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          v.x,
+          v.y + 0.45,
+          v.z,
+          secondary,
+          2.0 + Math.random() * 0.55,
+          4.5 * scale,
+          1.55,
+          1.15,
+          0.9,
+        );
+      }
+      return;
+    }
+
+    // 'brocade-crackle': Grand arching golden palm fronds + dense sparkling diamond strobe crackle!
+    const arms = 14;
+    for (let a = 0; a < arms; a += 1) {
+      const yDir = 0.92 - ((a + 0.5) / arms) * 1.1;
+      const rPlane = Math.sqrt(Math.max(0.05, 1 - yDir * yDir));
+      const th = goldenAngle * a * 1.3;
+      const dx = Math.cos(th) * rPlane;
+      const dy = yDir;
+      const dz = Math.sin(th) * rPlane;
+      const topSpd = (6.6 + Math.random() * 0.9) * scale;
+      for (let seg = 0; seg < 10; seg += 1) {
+        const frac = 1 - seg * 0.085;
+        emitSpark(
+          origin.x,
+          origin.y,
+          origin.z,
+          dx * topSpd * frac + (Math.random() - 0.5) * 0.35,
+          dy * topSpd * frac + 0.95,
+          dz * topSpd * frac + (Math.random() - 0.5) * 0.35,
+          seg < 4 ? primary : secondary,
+          3.15 + Math.random() * 0.7 - seg * 0.1,
+          (6.2 - seg * 0.34) * scale,
+          1.45,
+          2.05,
+          seg < 2 ? 0.35 : 0.0,
+        );
+      }
+    }
+    // High-frequency diamond crackle halo cloud
+    for (let c = 0; c < 110; c += 1) {
+      const yDir = 1 - ((c + 0.5) / 110) * 2;
       const rPlane = Math.sqrt(Math.max(0, 1 - yDir * yDir));
-      const theta = goldenAngle * i + Math.random() * 0.18;
-      const spd = shell.speed * (isInner ? 0.54 : 0.88 + Math.random() * 0.26);
-
-      fwPos[idx * 3] = shell.origin.x;
-      fwPos[idx * 3 + 1] = shell.origin.y;
-      fwPos[idx * 3 + 2] = shell.origin.z;
-
-      fwVel[idx * 3] = Math.cos(theta) * rPlane * spd;
-      fwVel[idx * 3 + 1] = yDir * spd + 0.65;
-      fwVel[idx * 3 + 2] = Math.sin(theta) * rPlane * spd;
-
-      const c = isInner ? shell.secondary : shell.primary;
-      fwColor[idx * 3] = c.r;
-      fwColor[idx * 3 + 1] = c.g;
-      fwColor[idx * 3 + 2] = c.b;
-
-      fwMaxAge[idx] = 2.15 + Math.random() * 0.95;
-      fwAge[idx] = 1.0;
-      fwSize[idx] = isInner ? 3.4 + Math.random() * 2.2 : 4.2 + Math.random() * 3.4;
-      fwSeed[idx] = Math.random();
+      const th = goldenAngle * c + Math.random() * 0.35;
+      const sp = (4.2 + Math.random() * 3.1) * scale;
+      emitSpark(
+        origin.x,
+        origin.y,
+        origin.z,
+        Math.cos(th) * rPlane * sp,
+        yDir * sp + 0.5,
+        Math.sin(th) * rPlane * sp,
+        c % 2 === 0 ? whiteFlash : secondary,
+        2.45 + Math.random() * 0.95,
+        5.0 * scale,
+        1.55,
+        1.35,
+        1.0,
+      );
     }
   };
 
@@ -773,39 +1616,67 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
         sleighProgress = 0;
         sleighGroup.visible = true;
       } else {
-        // Extra celebratory stardust burst if already gliding across the sky!
-        emitSleighDust(sleighGroup.position, 22);
+        emitSleighDust(sleighGroup.position, 28);
       }
-      targetAuroraBoost = Math.max(targetAuroraBoost, 1.75);
+      targetAuroraBoost = Math.max(targetAuroraBoost, 1.78);
       nextAutoSleighTimer = 34.0;
     },
     launchFireworksShow(grand = true) {
-      targetAuroraBoost = 2.2;
+      targetAuroraBoost = 2.35;
       const gold = new THREE.Color('#ffd87a');
-      const crimson = new THREE.Color('#ff5a78');
-      const emerald = new THREE.Color('#5ef2cf');
-      const rose = new THREE.Color('#ffa2bc');
-      const ice = new THREE.Color('#8ec8ff');
-      const pearl = new THREE.Color('#fff5dc');
+      const champagne = new THREE.Color('#fff2cc');
+      const crimson = new THREE.Color('#ff4d72');
+      const rose = new THREE.Color('#ff8fb8');
+      const emerald = new THREE.Color('#4cf5cc');
+      const ice = new THREE.Color('#7ec8ff');
+      const violet = new THREE.Color('#c89eff');
+      const amber = new THREE.Color('#ffb35c');
 
-      // Shells cover BOTH outdoor northern aurora crown AND right outside the indoor panoramic aurora window!
+      // 24 choreographed shells spanning 6 distinct pyrotechnic species cleanly framed in BOTH outdoor sky & indoor chalet window!
       const grandPlan: ScheduledShell[] = [
-        { delay: 0.05, origin: new THREE.Vector3(-8.4, 8.2, -22.4), primary: gold, secondary: pearl, count: 145, speed: 5.4 },
-        { delay: 0.72, origin: new THREE.Vector3(16.8, 4.4, -17.6), primary: crimson, secondary: gold, count: 145, speed: 5.2 },
-        { delay: 1.45, origin: new THREE.Vector3(8.6, 8.6, -22.2), primary: emerald, secondary: pearl, count: 145, speed: 5.5 },
-        { delay: 2.25, origin: new THREE.Vector3(0.2, 9.5, -23.2), primary: rose, secondary: gold, count: 155, speed: 5.9 },
-        { delay: 3.1, origin: new THREE.Vector3(18.6, 5.2, -16.4), primary: ice, secondary: pearl, count: 140, speed: 5.3 },
-        { delay: 4.0, origin: new THREE.Vector3(-5.8, 7.1, -21.8), primary: crimson, secondary: pearl, count: 145, speed: 5.3 },
-        { delay: 4.95, origin: new THREE.Vector3(14.6, 3.8, -19.0), primary: gold, secondary: emerald, count: 145, speed: 5.4 },
-        { delay: 5.9, origin: new THREE.Vector3(5.6, 7.6, -21.8), primary: gold, secondary: rose, count: 145, speed: 5.5 },
-        { delay: 6.95, origin: new THREE.Vector3(-10.2, 9.0, -22.8), primary: ice, secondary: gold, count: 140, speed: 5.7 },
-        { delay: 7.9, origin: new THREE.Vector3(0.5, 9.2, -22.6), primary: gold, secondary: crimson, count: 165, speed: 6.4 },
+        // Act I — Opening Rising Rocket Salute (0.0s - 3.0s)
+        { delay: 0.05, origin: new THREE.Vector3(-9.6, 6.9, -22.2), kind: 'chrysanthemum', primary: gold, secondary: champagne, scale: 1.05, withRocket: true },
+        { delay: 0.35, origin: new THREE.Vector3(9.4, 7.1, -22.2), kind: 'chrysanthemum', primary: crimson, secondary: gold, scale: 1.05, withRocket: true },
+        { delay: 1.05, origin: new THREE.Vector3(16.8, 4.5, -17.6), kind: 'saturn-ring', primary: emerald, secondary: gold, scale: 0.98, withRocket: true },
+        { delay: 1.85, origin: new THREE.Vector3(-5.2, 7.6, -23.0), kind: 'saturn-ring', primary: ice, secondary: rose, scale: 1.04, withRocket: true },
+        { delay: 2.55, origin: new THREE.Vector3(6.2, 6.5, -21.8), kind: 'willow', primary: gold, secondary: champagne, scale: 1.02, withRocket: false },
+
+        // Act II — Romance & Christmas Magic (3.2s - 6.8s)
+        { delay: 3.3, origin: new THREE.Vector3(-0.2, 7.35, -22.8), kind: 'heart', primary: crimson, secondary: gold, scale: 1.08, withRocket: true },
+        { delay: 4.05, origin: new THREE.Vector3(18.4, 5.0, -16.6), kind: 'heart', primary: rose, secondary: champagne, scale: 0.98, withRocket: true },
+        { delay: 4.75, origin: new THREE.Vector3(-10.8, 6.8, -22.4), kind: 'christmas-star', primary: gold, secondary: ice, scale: 1.05, withRocket: true },
+        { delay: 5.15, origin: new THREE.Vector3(10.6, 6.9, -22.2), kind: 'christmas-star', primary: champagne, secondary: emerald, scale: 1.05, withRocket: true },
+        { delay: 5.95, origin: new THREE.Vector3(-6.4, 6.2, -21.8), kind: 'brocade-crackle', primary: gold, secondary: violet, scale: 1.04, withRocket: false },
+        { delay: 6.55, origin: new THREE.Vector3(14.8, 3.9, -18.8), kind: 'christmas-star', primary: gold, secondary: crimson, scale: 0.96, withRocket: true },
+
+        // Act III — Symphonic Crescendo Volley (7.2s - 10.6s)
+        { delay: 7.25, origin: new THREE.Vector3(5.8, 7.5, -22.6), kind: 'chrysanthemum', primary: emerald, secondary: champagne, scale: 1.06, withRocket: true },
+        { delay: 7.75, origin: new THREE.Vector3(-8.2, 7.4, -22.6), kind: 'willow', primary: amber, secondary: gold, scale: 1.1, withRocket: false },
+        { delay: 8.35, origin: new THREE.Vector3(17.6, 4.7, -17.2), kind: 'brocade-crackle', primary: gold, secondary: ice, scale: 1.0, withRocket: true },
+        { delay: 8.95, origin: new THREE.Vector3(-1.4, 7.1, -22.2), kind: 'saturn-ring', primary: violet, secondary: gold, scale: 1.05, withRocket: true },
+        { delay: 9.5, origin: new THREE.Vector3(8.6, 6.4, -21.8), kind: 'heart', primary: rose, secondary: gold, scale: 1.02, withRocket: false },
+        { delay: 9.95, origin: new THREE.Vector3(-9.8, 6.6, -22.0), kind: 'chrysanthemum', primary: ice, secondary: champagne, scale: 1.04, withRocket: true },
+        { delay: 10.45, origin: new THREE.Vector3(15.4, 5.1, -18.2), kind: 'willow', primary: gold, secondary: rose, scale: 1.02, withRocket: false },
+
+        // Act IV — 6-Shell Simultaneous Grand Finale Salvo (11.1s - 12.8s)
+        { delay: 11.1, origin: new THREE.Vector3(-11.2, 7.0, -22.6), kind: 'brocade-crackle', primary: gold, secondary: crimson, scale: 1.1, withRocket: true },
+        { delay: 11.25, origin: new THREE.Vector3(11.0, 7.1, -22.6), kind: 'brocade-crackle', primary: gold, secondary: emerald, scale: 1.1, withRocket: true },
+        { delay: 11.45, origin: new THREE.Vector3(-5.2, 7.8, -23.0), kind: 'willow', primary: gold, secondary: champagne, scale: 1.12, withRocket: false },
+        { delay: 11.6, origin: new THREE.Vector3(5.4, 7.7, -23.0), kind: 'willow', primary: amber, secondary: champagne, scale: 1.12, withRocket: false },
+        { delay: 11.9, origin: new THREE.Vector3(17.2, 4.8, -17.4), kind: 'brocade-crackle', primary: gold, secondary: rose, scale: 1.05, withRocket: true },
+        { delay: 12.2, origin: new THREE.Vector3(0.2, 7.4, -22.6), kind: 'christmas-star', primary: gold, secondary: crimson, scale: 1.16, withRocket: true },
       ];
+
+      // Rich 6-shell half-way milestone celebration
       const miniPlan: ScheduledShell[] = [
-        { delay: 0.05, origin: new THREE.Vector3(-7.6, 8.4, -22.4), primary: gold, secondary: pearl, count: 135, speed: 5.3 },
-        { delay: 0.75, origin: new THREE.Vector3(16.8, 4.5, -17.6), primary: emerald, secondary: gold, count: 135, speed: 5.2 },
-        { delay: 1.55, origin: new THREE.Vector3(7.4, 8.6, -22.2), primary: rose, secondary: pearl, count: 145, speed: 5.6 },
+        { delay: 0.05, origin: new THREE.Vector3(-8.4, 6.9, -22.4), kind: 'chrysanthemum', primary: gold, secondary: champagne, scale: 1.02, withRocket: true },
+        { delay: 0.45, origin: new THREE.Vector3(8.2, 7.0, -22.2), kind: 'christmas-star', primary: ice, secondary: gold, scale: 1.02, withRocket: true },
+        { delay: 1.1, origin: new THREE.Vector3(16.8, 4.5, -17.6), kind: 'saturn-ring', primary: emerald, secondary: gold, scale: 0.98, withRocket: true },
+        { delay: 1.8, origin: new THREE.Vector3(0.0, 7.35, -22.8), kind: 'heart', primary: rose, secondary: gold, scale: 1.06, withRocket: true },
+        { delay: 2.55, origin: new THREE.Vector3(-5.6, 6.6, -22.0), kind: 'willow', primary: gold, secondary: champagne, scale: 1.04, withRocket: false },
+        { delay: 2.8, origin: new THREE.Vector3(5.8, 6.7, -22.0), kind: 'brocade-crackle', primary: gold, secondary: crimson, scale: 1.06, withRocket: false },
       ];
+
       const plan = grand ? grandPlan : miniPlan;
       for (const item of plan) {
         fwQueue.push({
@@ -813,7 +1684,6 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
           origin: item.origin.clone(),
         });
       }
-      // Also summon Santa's sleigh to glide through the grand finale!
       if (grand && !sleighActive) {
         sleighActive = true;
         sleighProgress = 0;
@@ -837,7 +1707,7 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
         (targetAuroraBoost - skyUniforms.uAuroraBoost.value) * Math.min(1, dt * 3.0);
       targetAuroraBoost += (1.0 - targetAuroraBoost) * Math.min(1, dt * 0.45);
 
-      // Update Santa & Reindeer Sleigh flight + stardust ribbon
+      // Update Heirloom Santa Sleigh & 4 Articulated Galloping Reindeer
       if (!sleighActive) {
         nextAutoSleighTimer -= dt;
         if (nextAutoSleighTimer <= 0) {
@@ -847,14 +1717,14 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
           nextAutoSleighTimer = 36.0 + Math.random() * 14.0;
         }
       } else {
-        sleighProgress += dt / 15.5;
+        sleighProgress += dt / 16.5;
         if (sleighProgress >= 1) {
           sleighActive = false;
           sleighGroup.visible = false;
         } else {
           sleighArc.getPointAt(sleighProgress, sleighTmpPos);
           sleighArc.getPointAt(Math.min(1, sleighProgress + 0.015), sleighTmpAhead);
-          sleighTmpPos.y += Math.sin(elapsed * 2.4) * 0.24;
+          sleighTmpPos.y += Math.sin(elapsed * 2.2) * 0.22;
           sleighGroup.position.copy(sleighTmpPos);
 
           sleighForward.subVectors(sleighTmpAhead, sleighTmpPos).normalize();
@@ -862,18 +1732,32 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
           const pitch = Math.asin(THREE.MathUtils.clamp(sleighForward.y, -0.5, 0.5));
           sleighGroup.rotation.set(0, yaw, pitch);
 
-          reindeerList.forEach((deer, idx) => {
-            const gallop = Math.sin(elapsed * 8.5 + idx * 1.15);
-            deer.position.y = 0.08 + gallop * 0.11;
-            deer.rotation.z = gallop * 0.14;
+          // Merry waving Santa arm + subtle pom-pom bounce
+          santaWaveArm.rotation.z = Math.sin(elapsed * 5.2) * 0.28;
+          hatPom.position.y = 0.74 + Math.sin(elapsed * 6.5) * 0.025;
+
+          // Fluid synchronized 4-leg galloping animation for all 4 antlered reindeer
+          reindeerRigs.forEach((rig, idx) => {
+            const phase = elapsed * 8.2 + idx * 1.25;
+            const gallop = Math.sin(phase);
+            const stride = Math.cos(phase);
+            rig.root.position.y = rig.baseY + gallop * 0.11;
+            rig.root.rotation.z = gallop * 0.13;
+            rig.headPivot.rotation.z = -gallop * 0.1;
+
+            // Front legs reach forward & tuck; hind legs thrust powerfully back
+            rig.frontLegL.rotation.z = 0.28 + stride * 0.65;
+            rig.frontLegR.rotation.z = 0.28 + Math.cos(phase + 0.48) * 0.65;
+            rig.hindLegL.rotation.z = -0.32 - stride * 0.68;
+            rig.hindLegR.rotation.z = -0.32 - Math.cos(phase + 0.48) * 0.68;
           });
 
-          sleighDustAccum += dt * 32;
+          sleighDustAccum += dt * 44;
           const toEmit = Math.floor(sleighDustAccum);
           if (toEmit > 0) {
             sleighDustAccum -= toEmit;
-            const tailOrigin = sleighTmpPos.clone().addScaledVector(sleighForward, -1.7);
-            emitSleighDust(tailOrigin, Math.min(toEmit, 4));
+            const tailOrigin = sleighTmpPos.clone().addScaledVector(sleighForward, -2.5);
+            emitSleighDust(tailOrigin, Math.min(toEmit, 5));
           }
         }
       }
@@ -918,7 +1802,7 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
         }
         const env = Math.sin(t * Math.PI);
         for (let k = 0; k < SHOOT_TAIL_PTS; k += 1) {
-          const frac = k / (SHOOT_TAIL_PTS - 1); // 0 = bright head, 1 = soft tail
+          const frac = k / (SHOOT_TAIL_PTS - 1);
           const sampleT = Math.max(0, t - frac * 0.24);
           const idx = base + k;
           shPos[idx * 3] = THREE.MathUtils.lerp(slot.start.x, slot.end.x, sampleT);
@@ -938,24 +1822,79 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
         (shootGeo.attributes.aColor as THREE.BufferAttribute).needsUpdate = true;
       }
 
-      // Process queued firework shells
+      // Launch queued shells (either rising golden comet rocket -> burst, or immediate aerial burst)
+      const rocketTailCol = new THREE.Color('#ffe09e');
       for (let q = fwQueue.length - 1; q >= 0; q -= 1) {
         fwQueue[q].delay -= dt;
         if (fwQueue[q].delay <= 0) {
-          detonateFireworkShell(fwQueue[q]);
+          const item = fwQueue[q];
           fwQueue.splice(q, 1);
+          if (item.withRocket) {
+            const start = new THREE.Vector3(
+              item.origin.x + (Math.random() - 0.5) * 2.4,
+              -0.8,
+              item.origin.z - 0.8,
+            );
+            fwRockets.push({
+              start,
+              target: item.origin.clone(),
+              age: 0,
+              duration: 0.58,
+              shell: item,
+              trailAccum: 0,
+            });
+          } else {
+            detonateFireworkShell(item);
+          }
         }
       }
 
-      // Advance active firework sparks with air drag & willow gravity
+      // Advance ascending firework rockets trailing golden comet sparks
+      for (let r = fwRockets.length - 1; r >= 0; r -= 1) {
+        const rk = fwRockets[r];
+        rk.age += dt;
+        const p = Math.min(1, rk.age / rk.duration);
+        const ease = 1 - Math.pow(1 - p, 2.2);
+        const rx = THREE.MathUtils.lerp(rk.start.x, rk.target.x, ease);
+        const ry = THREE.MathUtils.lerp(rk.start.y, rk.target.y, ease);
+        const rz = THREE.MathUtils.lerp(rk.start.z, rk.target.z, ease);
+
+        rk.trailAccum += dt * 55;
+        const emitN = Math.floor(rk.trailAccum);
+        if (emitN > 0) {
+          rk.trailAccum -= emitN;
+          for (let e = 0; e < Math.min(emitN, 4); e += 1) {
+            emitSpark(
+              rx + (Math.random() - 0.5) * 0.16,
+              ry + (Math.random() - 0.5) * 0.16,
+              rz,
+              (Math.random() - 0.5) * 0.65,
+              -1.4 - Math.random() * 0.9,
+              (Math.random() - 0.5) * 0.65,
+              rocketTailCol,
+              0.42 + Math.random() * 0.25,
+              3.4 + Math.random() * 1.8,
+              2.2,
+              1.6,
+              0.25,
+            );
+          }
+        }
+        if (p >= 1) {
+          detonateFireworkShell(rk.shell);
+          fwRockets.splice(r, 1);
+        }
+      }
+
+      // Advance active firework sparks with species-specific drag & gravity
       let fwDirty = false;
-      const drag = Math.exp(-dt * 1.38);
       for (let i = 0; i < FW_MAX; i += 1) {
         if (fwAge[i] <= 0) continue;
         fwDirty = true;
-        fwAge[i] = Math.max(0, fwAge[i] - dt / Math.max(0.8, fwMaxAge[i]));
+        fwAge[i] = Math.max(0, fwAge[i] - dt / Math.max(0.35, fwMaxAge[i]));
+        const drag = Math.exp(-dt * fwDrag[i]);
         fwVel[i * 3] *= drag;
-        fwVel[i * 3 + 1] = fwVel[i * 3 + 1] * drag - 1.48 * dt;
+        fwVel[i * 3 + 1] = fwVel[i * 3 + 1] * drag - fwGrav[i] * dt;
         fwVel[i * 3 + 2] *= drag;
         fwPos[i * 3] += fwVel[i * 3] * dt;
         fwPos[i * 3 + 1] += fwVel[i * 3 + 1] * dt;
@@ -967,6 +1906,7 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
         (fwGeo.attributes.aColor as THREE.BufferAttribute).needsUpdate = true;
         (fwGeo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
         (fwGeo.attributes.aSeed as THREE.BufferAttribute).needsUpdate = true;
+        (fwGeo.attributes.aStrobe as THREE.BufferAttribute).needsUpdate = true;
       }
     },
     dispose() {
@@ -979,17 +1919,15 @@ export function createOutdoorEnvironment(renderer: THREE.WebGLRenderer): Outdoor
       tableGeo.dispose();
       tableMat.dispose();
       shadowTex.dispose();
+      sleighGlowTex.dispose();
+      sleighGeos.forEach((g) => g.dispose());
+      sleighMaterials.forEach((m) => m.dispose());
       sleighDustGeo.dispose();
       sleighDustMat.dispose();
       shootGeo.dispose();
       shootMat.dispose();
       fwGeo.dispose();
       fwMat.dispose();
-      sleighDarkMat.dispose();
-      sleighGoldMat.dispose();
-      sleighCrimsonMat.dispose();
-      sleighGlowMat.dispose();
-      rudolphNoseMat.dispose();
       envTarget.dispose();
     },
   };

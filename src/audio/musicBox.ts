@@ -859,61 +859,105 @@ export class MusicBoxEngine {
 
   public playFireworksShow(grand = true): void {
     const ctx = this.ensureContext();
-    const burstDelays = grand
-      ? [0.05, 0.72, 1.45, 2.25, 3.1, 4.0, 4.95, 5.9, 6.95, 7.9]
-      : [0.05, 0.75, 1.55];
+    // Synchronized with the 24-shell 4-act rising-rocket & finale salvo!
+    const burstSchedule: Array<{ delay: number; rocket: boolean; finale?: boolean }> = grand
+      ? [
+          { delay: 0.63, rocket: true },
+          { delay: 0.93, rocket: true },
+          { delay: 1.63, rocket: true },
+          { delay: 2.43, rocket: true },
+          { delay: 2.55, rocket: false },
+          { delay: 3.88, rocket: true },
+          { delay: 4.63, rocket: true },
+          { delay: 5.33, rocket: true },
+          { delay: 5.73, rocket: true },
+          { delay: 5.95, rocket: false },
+          { delay: 7.13, rocket: true },
+          { delay: 7.83, rocket: true },
+          { delay: 8.93, rocket: true },
+          { delay: 9.53, rocket: true },
+          { delay: 10.53, rocket: true },
+          { delay: 11.68, rocket: true, finale: true },
+          { delay: 11.83, rocket: true, finale: true },
+          { delay: 12.15, rocket: false, finale: true },
+          { delay: 12.48, rocket: true, finale: true },
+          { delay: 12.78, rocket: true, finale: true },
+        ]
+      : [
+          { delay: 0.63, rocket: true },
+          { delay: 1.03, rocket: true },
+          { delay: 1.68, rocket: true },
+          { delay: 2.38, rocket: true },
+          { delay: 2.65, rocket: false },
+        ];
 
-    burstDelays.forEach((delaySec, idx) => {
-      // Distant festive firework thump + sparkling willow crackle via Web Audio
+    burstSchedule.forEach((ev, idx) => {
       if (ctx && this.masterGain) {
-        const t0 = ctx.currentTime + delaySec;
+        const t0 = ctx.currentTime + ev.delay;
 
-        // Soft aerial boom
+        // Soft ascending firework rocket whistle before burst
+        if (ev.rocket && t0 - 0.52 >= ctx.currentTime) {
+          const wt = t0 - 0.52;
+          const wOsc = ctx.createOscillator();
+          const wGain = ctx.createGain();
+          wOsc.type = 'sine';
+          wOsc.frequency.setValueAtTime(520 + (idx % 3) * 80, wt);
+          wOsc.frequency.exponentialRampToValueAtTime(1480 + (idx % 4) * 120, wt + 0.44);
+          wGain.gain.setValueAtTime(0.0001, wt);
+          wGain.gain.linearRampToValueAtTime(0.022, wt + 0.14);
+          wGain.gain.exponentialRampToValueAtTime(0.0001, wt + 0.48);
+          wOsc.connect(wGain).connect(this.masterGain);
+          wOsc.start(wt);
+          wOsc.stop(wt + 0.5);
+        }
+
+        // Deep festive aerial shell boom
         const boomOsc = ctx.createOscillator();
         const boomGain = ctx.createGain();
         boomOsc.type = 'sine';
-        boomOsc.frequency.setValueAtTime(128 - (idx % 3) * 14, t0);
-        boomOsc.frequency.exponentialRampToValueAtTime(34, t0 + 0.32);
+        boomOsc.frequency.setValueAtTime(ev.finale ? 142 : 122 - (idx % 3) * 12, t0);
+        boomOsc.frequency.exponentialRampToValueAtTime(32, t0 + 0.36);
         boomGain.gain.setValueAtTime(0.001, t0);
-        boomGain.gain.linearRampToValueAtTime(0.22, t0 + 0.018);
-        boomGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.38);
+        boomGain.gain.linearRampToValueAtTime(ev.finale ? 0.25 : 0.19, t0 + 0.018);
+        boomGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
         boomOsc.connect(boomGain).connect(this.masterGain);
         boomOsc.start(t0);
-        boomOsc.stop(t0 + 0.42);
+        boomOsc.stop(t0 + 0.45);
 
-        // Sparkling aerial crackle burst
-        const crackDur = 0.46;
+        // Sparkling multi-pop brocade crackle tail
+        const crackDur = ev.finale ? 0.82 : 0.52;
         const sc = Math.floor(ctx.sampleRate * crackDur);
         const buf = ctx.createBuffer(1, sc, ctx.sampleRate);
         const ch = buf.getChannelData(0);
         for (let i = 0; i < sc; i += 1) {
           const p = i / sc;
-          const pop = Math.random() > 0.92 ? 1.0 : 0.24;
-          ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - p, 1.7) * pop;
+          const pop = Math.random() > (ev.finale ? 0.88 : 0.93) ? 1.0 : 0.22;
+          ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - p, 1.55) * pop;
         }
         const nSrc = ctx.createBufferSource();
         nSrc.buffer = buf;
         const hp = ctx.createBiquadFilter();
         hp.type = 'bandpass';
-        hp.frequency.value = 2400 + (idx % 4) * 450;
-        hp.Q.value = 0.9;
+        hp.frequency.value = 2300 + (idx % 4) * 480;
+        hp.Q.value = 0.85;
         const ng = ctx.createGain();
-        ng.gain.value = 0.14;
+        ng.gain.value = ev.finale ? 0.18 : 0.13;
         nSrc.connect(hp).connect(ng).connect(this.masterGain);
         nSrc.start(t0 + 0.02);
       }
 
-      // Shimmering festive celesta cascade synchronized with each shell!
-      const chords = [
-        [NOTE.C5, NOTE.G5, NOTE.E6],
-        [NOTE.D5, NOTE.A5, NOTE.D6],
-        [NOTE.E5, NOTE.B5, NOTE.G6],
-        [NOTE.G5, NOTE.C6, NOTE.E6],
-      ];
-      const ch = chords[idx % chords.length];
-      ch.forEach((m, j) => {
-        this.playTine(m, 0.12, 1.6, delaySec + 0.04 + j * 0.065);
-      });
+      if (idx % 2 === 0 || ev.finale) {
+        const chords = [
+          [NOTE.C5, NOTE.G5, NOTE.E6],
+          [NOTE.D5, NOTE.A5, NOTE.D6],
+          [NOTE.E5, NOTE.B5, NOTE.G6],
+          [NOTE.G5, NOTE.C6, NOTE.E6],
+        ];
+        const ch = chords[idx % chords.length];
+        ch.forEach((m, j) => {
+          this.playTine(m, ev.finale ? 0.13 : 0.1, 1.55, ev.delay + 0.04 + j * 0.055);
+        });
+      }
     });
 
     this.onNotePulse?.(1.0);
