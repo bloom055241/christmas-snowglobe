@@ -123,6 +123,7 @@
       <p class="boot-label">MERRY CHRISTMAS</p>
     </div>
 
+    <div id="viewport-root">
     <div id="canvas-host" aria-label="Interactive 3D Christmas Snow Globe and Candlelit Cabin"></div>
 
     <!-- Opening Ceremony Veil (Flying Wax-Sealed Envelope -> Unfolding Letter -> 3D Snow Globe) -->
@@ -340,6 +341,14 @@
       <button type="button" class="quiet-pill quiet-pill--frost" id="frost-quick-btn" hidden>
         <span class="quick-emoji" aria-hidden="true">🪟</span>
         <span id="frost-quick-label">霜窗手绘</span>
+      </button>
+
+      <button type="button" class="quiet-pill quiet-pill--landscape" id="landscape-toggle-btn" hidden aria-pressed="false">
+        <svg class="icon icon--rotate" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="3" y="5.2" width="14" height="9.6" rx="1.8" stroke="currentColor" stroke-width="1.35" />
+          <path d="M14.5 9.2V10.8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" />
+        </svg>
+        <span id="landscape-toggle-label">横屏</span>
       </button>
     </div>
 
@@ -676,6 +685,7 @@
           This interactive snow globe needs WebGL to render its 3D winter world. Please open this link in a modern browser with hardware acceleration enabled.
         </p>
       </div>
+    </div>
     </div>
 
     <script type="module" src="/src/main.ts"></script>

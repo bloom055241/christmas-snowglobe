@@ -19,6 +19,7 @@ export interface OverlayHandlers {
   onSelectMood: (mood: AmbientMood) => void;
   onSummonSleigh: () => void;
   onOpenFrostWindow: () => void;
+  onVirtualLandscapeChange: (active: boolean) => void;
   onToggleLanguage: () => void;
 }
 
@@ -76,6 +77,8 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
   const sleighQuickLabel = document.getElementById('sleigh-quick-label')!;
   const frostQuickBtn = document.getElementById('frost-quick-btn')!;
   const frostQuickLabel = document.getElementById('frost-quick-label')!;
+  const landscapeToggleBtn = document.getElementById('landscape-toggle-btn') as HTMLButtonElement;
+  const landscapeToggleLabel = document.getElementById('landscape-toggle-label')!;
 
   const sceneHint = document.getElementById('scene-hint')!;
   const snowTray = document.getElementById('snow-tray')!;
@@ -127,6 +130,7 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
   let envelopeOpenTimer: number | null = null;
   let isEnvelopeOpening = false;
   let lastShakeAt = 0;
+  let virtualLandscapeActive = false;
 
   const showToast = (text: string, durationMs = 3400) => {
     toastEl.textContent = text;
@@ -253,6 +257,9 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
     });
     sleighQuickLabel.textContent = t.sleighQuickBtn;
     frostQuickLabel.textContent = t.frostQuickBtn;
+    landscapeToggleLabel.textContent = virtualLandscapeActive
+      ? t.landscapeExitBtn
+      : t.landscapeEnterBtn;
     shakeBtnLabel.textContent = t.shakeSnow;
     wishModeLabel.textContent = t.hangWish;
     lightTreeLabel.textContent = t.lightTree;
@@ -395,6 +402,46 @@ export function createOverlayController(handlers: OverlayHandlers): OverlayContr
   });
   sleighQuickBtn.addEventListener('click', () => handlers.onSummonSleigh());
   frostQuickBtn.addEventListener('click', () => handlers.onOpenFrostWindow());
+
+  // 1-Tap Mobile Widescreen Landscape Button (instant 0ms 90deg stage rotation; works in iOS Safari, WeChat & portrait-locked phones!)
+  const updateLandscapeButtonVisibility = () => {
+    const minSide = Math.min(window.innerWidth, window.innerHeight);
+    const isPhoneSize = minSide <= 540 || window.innerWidth <= 720;
+    const isCoarse = window.matchMedia?.('(pointer: coarse)').matches === true && minSide <= 900;
+    const isPhysicallyLandscape = window.innerWidth > window.innerHeight;
+
+    // If user physically rotated phone to landscape while Virtual Landscape was on, auto-disable virtual rotation so it never double-rotates!
+    if (virtualLandscapeActive && isPhysicallyLandscape) {
+      virtualLandscapeActive = false;
+      document.body.classList.remove('is-virtual-landscape');
+      handlers.onVirtualLandscapeChange(false);
+    }
+
+    const showBtn = (isPhoneSize || isCoarse) && !isPhysicallyLandscape;
+    landscapeToggleBtn.hidden = !showBtn;
+    landscapeToggleBtn.setAttribute('aria-pressed', String(virtualLandscapeActive));
+    landscapeToggleBtn.classList.toggle('is-active', virtualLandscapeActive);
+    const t = TRANSLATIONS[currentLocale];
+    landscapeToggleLabel.textContent = virtualLandscapeActive
+      ? t.landscapeExitBtn
+      : t.landscapeEnterBtn;
+  };
+
+  landscapeToggleBtn.addEventListener('click', () => {
+    virtualLandscapeActive = !virtualLandscapeActive;
+    document.body.classList.toggle('is-virtual-landscape', virtualLandscapeActive);
+    handlers.onVirtualLandscapeChange(virtualLandscapeActive);
+    if (virtualLandscapeActive) {
+      showToast(TRANSLATIONS[currentLocale].landscapeTipToast, 3400);
+    }
+    updateLandscapeButtonVisibility();
+  });
+
+  window.addEventListener('resize', updateLandscapeButtonVisibility);
+  window.addEventListener('orientationchange', () => {
+    window.setTimeout(updateLandscapeButtonVisibility, 150);
+  });
+  updateLandscapeButtonVisibility();
 
   realmToggleBtn.addEventListener('click', () => handlers.onToggleRealm());
   shakeBtn.addEventListener('click', () => {

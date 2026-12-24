@@ -58,10 +58,12 @@ export function createFrostWindowController(
   const frostPattern = ctx.createPattern(noiseTile, 'repeat');
 
   const resizeCanvas = () => {
+    const isVirtual = document.body.classList.contains('is-virtual-landscape');
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvasCssW = Math.max(1, rect.width || window.innerWidth);
-    canvasCssH = Math.max(1, rect.height || window.innerHeight);
+    // In 90deg virtual landscape, clientWidth/clientHeight return unrotated layout landscape dims (e.g. 844x390)!
+    canvasCssW = Math.max(1, isVirtual ? canvas.clientWidth || window.innerHeight : rect.width || window.innerWidth);
+    canvasCssH = Math.max(1, isVirtual ? canvas.clientHeight || window.innerWidth : rect.height || window.innerHeight);
     canvas.width = Math.round(canvasCssW * dpr);
     canvas.height = Math.round(canvasCssH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -164,6 +166,12 @@ export function createFrostWindowController(
 
   const pointerLocalPos = (e: PointerEvent): [number, number] => {
     const rect = canvas.getBoundingClientRect();
+    if (document.body.classList.contains('is-virtual-landscape')) {
+      // Exact 90deg CW inverse mapping inside the framed frost canvas
+      const lx = e.clientY - rect.top;
+      const ly = rect.right - e.clientX;
+      return [lx, ly];
+    }
     return [e.clientX - rect.left, e.clientY - rect.top];
   };
 

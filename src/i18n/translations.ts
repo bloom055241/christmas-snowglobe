@@ -43,6 +43,9 @@ export interface TranslationPack {
   huntBtn: string;
   sleighQuickBtn: string;
   frostQuickBtn: string;
+  landscapeEnterBtn: string;
+  landscapeExitBtn: string;
+  landscapeTipToast: string;
   moodAria: string;
   stepInside: string;
   stepOutside: string;
@@ -213,6 +216,9 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     huntBtn: '寻宝',
     sleighQuickBtn: '驯鹿雪橇',
     frostQuickBtn: '霜窗手绘',
+    landscapeEnterBtn: '横屏',
+    landscapeExitBtn: '竖屏',
+    landscapeTipToast: '已切换横屏宽画幅观赏，横向握持手机体验与电脑版一致 ✨',
     moodAria: '切换冬夜天空氛围',
     stepInside: '进入木屋',
     stepOutside: '走出木屋',
@@ -476,6 +482,9 @@ export const TRANSLATIONS: Record<Locale, TranslationPack> = {
     huntBtn: 'Hunt',
     sleighQuickBtn: 'Santa Sleigh',
     frostQuickBtn: 'Frost Draw',
+    landscapeEnterBtn: 'Landscape',
+    landscapeExitBtn: 'Portrait',
+    landscapeTipToast: 'Switched to desktop-style widescreen — turn your phone sideways ✨',
     moodAria: 'Switch winter sky mood',
     stepInside: 'Step inside',
     stepOutside: 'Step outside',

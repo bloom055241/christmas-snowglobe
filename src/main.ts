@@ -291,6 +291,9 @@ async function bootstrap(): Promise<void> {
         frostWindow.open();
       }
     },
+    onVirtualLandscapeChange: (active) => {
+      app.setVirtualLandscape(active);
+    },
     onToggleLanguage: () => {
       const nextLang: Locale = activeLocale === 'zh' ? 'en' : 'zh';
       cardState = adaptUntouchedDefaults(cardState, activeLocale, nextLang);

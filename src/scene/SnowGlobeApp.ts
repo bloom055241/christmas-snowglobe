@@ -117,11 +117,15 @@ export class SnowGlobeApp {
   private pointer = new THREE.Vector2();
   private pointerDownPos = new THREE.Vector2();
   private lastPointerX = 0;
+  private lastPointerY = 0;
   private lastPointerTime = 0;
   private isDragging = false;
   private activePointers = new Set<number>();
   private hadMultiTouch = false;
   private hasInteracted = false;
+  private virtualLandscape = false;
+  private orientationTimer: number | null = null;
+  private boundOrientationChange: () => void;
 
   private globeWobble = 0;
   private wobbleDir = 1;
@@ -170,7 +174,9 @@ export class SnowGlobeApp {
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
-    const isMobile = width < 720;
+    const isMobile =
+      Math.min(width, height) < 720 ||
+      (window.matchMedia?.('(pointer: coarse)').matches ?? false);
     // Crisp 2.0x Retina on mobile (sharp & 36% lighter than 2.5x!) + 2.25x on desktop
     const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 2.0 : 2.25);
 
@@ -356,12 +362,20 @@ export class SnowGlobeApp {
     this.raycaster.layers.set(1);
 
     this.boundResize = () => this.handleResize();
+    this.boundOrientationChange = () => {
+      if (this.orientationTimer !== null) window.clearTimeout(this.orientationTimer);
+      this.orientationTimer = window.setTimeout(() => {
+        this.orientationTimer = null;
+        this.handleResize();
+      }, 140);
+    };
     this.boundPointerDown = (e) => this.handlePointerDown(e);
     this.boundPointerMove = (e) => this.handlePointerMove(e);
     this.boundPointerUp = (e) => this.handlePointerUp(e);
     this.boundPointerCancel = (e) => this.handlePointerCancel(e);
 
     window.addEventListener('resize', this.boundResize);
+    window.addEventListener('orientationchange', this.boundOrientationChange);
     this.renderer.domElement.addEventListener('pointerdown', this.boundPointerDown);
     this.renderer.domElement.addEventListener('pointermove', this.boundPointerMove);
     this.renderer.domElement.addEventListener('pointerup', this.boundPointerUp);
@@ -451,9 +465,17 @@ export class SnowGlobeApp {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
-    const isMobile = w < 720;
-    const basePos = isMobile ? OUTDOOR_MOBILE_POS : OUTDOOR_DESKTOP_POS;
-    const baseTarget = isMobile ? OUTDOOR_MOBILE_TARGET : OUTDOOR_DESKTOP_TARGET;
+    const isShortLandscape = h <= 520 && aspect >= 1.45;
+    const isPortraitMobile = w < 720 && aspect < 1.15;
+    const basePos = isPortraitMobile ? OUTDOOR_MOBILE_POS : OUTDOOR_DESKTOP_POS;
+    const baseTarget = isPortraitMobile ? OUTDOOR_MOBILE_TARGET : OUTDOOR_DESKTOP_TARGET;
+
+    // Phone landscape (e.g. 844x390 / 2.16:1): frame the full snow globe, lanterns, pines & aurora sky like desktop!
+    if (isShortLandscape) {
+      const target = new THREE.Vector3(0, 0.56, 0);
+      const pos = new THREE.Vector3(0.45, 1.56, 10.35);
+      return { pos, target };
+    }
 
     if (aspect >= 1.15) {
       return { pos: basePos.clone(), target: baseTarget.clone() };
@@ -479,7 +501,8 @@ export class SnowGlobeApp {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
-    // Wide architectural Nordic chalet perspective adapted cleanly from widescreen desktop to portrait phones!
+    // Wide architectural Nordic chalet perspective adapted cleanly from ultra-wide phone landscape to portrait!
+    if (aspect >= 1.9) return 54;
     if (aspect >= 1.45) return 58;
     if (aspect >= 1.0) return 58 + (1.45 - aspect) * 14;
     return Math.min(78, 64 + (1.0 - aspect) * 26);
@@ -544,7 +567,9 @@ export class SnowGlobeApp {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
-    const isMobile = w < 720;
+    const isMobile =
+      Math.min(w, h) < 720 || (window.matchMedia?.('(pointer: coarse)').matches ?? false);
+    this.controls.enableRotate = !this.virtualLandscape;
     if (realm === 'indoor') {
       // Unlock FULL 360° panoramic orbiting inside the grand vaulted chalet hall (with smooth furniture collision guard!)
       this.controls.minDistance = 0.14;
@@ -713,6 +738,16 @@ export class SnowGlobeApp {
     this.outdoorEnv.launchFireworksShow(grand);
   }
 
+  public setVirtualLandscape(active: boolean): void {
+    if (this.virtualLandscape === active) return;
+    this.virtualLandscape = active;
+    this.controls.enableRotate = !active;
+    // Wait one animation frame for #viewport-root CSS 90deg swap to settle, then refit camera & renderer cleanly
+    requestAnimationFrame(() => {
+      this.handleResize(true);
+    });
+  }
+
   public setFrostWindowFocus(active: boolean): void {
     if (this.activeRealm !== 'indoor' || this.flightActive) {
       this.frostFocusActive = false;
@@ -818,12 +853,30 @@ export class SnowGlobeApp {
     }
   }
 
-  private setPointerNDC(e: PointerEvent): void {
+  private getLogicalPointer(e: PointerEvent): { x: number; y: number; w: number; h: number } {
+    if (this.virtualLandscape) {
+      // Exact 90deg CW inverse map from portrait screen (clientX, clientY) -> rotated landscape #viewport-root
+      const w = this.container.clientWidth || window.innerHeight;
+      const h = this.container.clientHeight || window.innerWidth;
+      return {
+        x: e.clientY,
+        y: window.innerWidth - e.clientX,
+        w,
+        h,
+      };
+    }
     const rect = this.renderer.domElement.getBoundingClientRect();
-    this.pointer.set(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1,
-    );
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      w: rect.width || 1,
+      h: rect.height || 1,
+    };
+  }
+
+  private setPointerNDC(e: PointerEvent): void {
+    const pt = this.getLogicalPointer(e);
+    this.pointer.set((pt.x / pt.w) * 2 - 1, -(pt.y / pt.h) * 2 + 1);
   }
 
   private resolveBestHit(hits: THREE.Intersection[]): THREE.Intersection | null {
@@ -852,8 +905,10 @@ export class SnowGlobeApp {
       return;
     }
     this.hadMultiTouch = false;
-    this.pointerDownPos.set(e.clientX, e.clientY);
-    this.lastPointerX = e.clientX;
+    const lp = this.getLogicalPointer(e);
+    this.pointerDownPos.set(lp.x, lp.y);
+    this.lastPointerX = lp.x;
+    this.lastPointerY = lp.y;
     this.lastPointerTime = performance.now();
     this.isDragging = true;
     this.introActive = false;
@@ -870,16 +925,39 @@ export class SnowGlobeApp {
 
   private handlePointerMove(e: PointerEvent): void {
     if (this.flightActive) return;
-    if (this.isDragging && this.activeRealm === 'outdoor') {
+    if (this.isDragging) {
+      const lp = this.getLogicalPointer(e);
       const now = performance.now();
       const dtMs = Math.max(8, now - this.lastPointerTime);
-      const dx = e.clientX - this.lastPointerX;
-      const velocity = dx / dtMs;
-      if (Math.abs(velocity) > 0.85) {
-        this.snowSystem.stir(velocity * 0.42);
-        this.callbacks.onSnowStirred?.();
+      const dx = lp.x - this.lastPointerX;
+      const dy = lp.y - this.lastPointerY;
+
+      // Custom 90deg-aligned smooth spherical orbiting when in 1-tap Virtual Landscape mode!
+      if (this.virtualLandscape && !this.hadMultiTouch && !this.frostFocusActive) {
+        const offset = this.camera.position.clone().sub(this.controls.target);
+        const sph = new THREE.Spherical().setFromVector3(offset);
+        const scale = (2 * Math.PI * this.controls.rotateSpeed) / Math.max(1, lp.h);
+        sph.theta -= dx * scale;
+        sph.phi = THREE.MathUtils.clamp(
+          sph.phi - dy * scale,
+          this.controls.minPolarAngle,
+          this.controls.maxPolarAngle,
+        );
+        offset.setFromSpherical(sph);
+        this.camera.position.copy(this.controls.target).add(offset);
+        this.camera.lookAt(this.controls.target);
       }
-      this.lastPointerX = e.clientX;
+
+      if (this.activeRealm === 'outdoor') {
+        const velocity = dx / dtMs;
+        if (Math.abs(velocity) > 0.85) {
+          this.snowSystem.stir(velocity * 0.42);
+          this.callbacks.onSnowStirred?.();
+        }
+      }
+
+      this.lastPointerX = lp.x;
+      this.lastPointerY = lp.y;
       this.lastPointerTime = now;
       return;
     }
@@ -918,7 +996,8 @@ export class SnowGlobeApp {
 
     // More forgiving tap slop on touchscreens so finger taps cleanly trigger 3D toys
     const tapTolerance = e.pointerType === 'mouse' ? 7 : 15;
-    const travel = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
+    const lp = this.getLogicalPointer(e);
+    const travel = Math.hypot(lp.x - this.pointerDownPos.x, lp.y - this.pointerDownPos.y);
     if (travel > tapTolerance) {
       this.markInteracted();
       return;
@@ -1097,16 +1176,21 @@ export class SnowGlobeApp {
     return this.indoorCabin.getPickables();
   }
 
-  private handleResize(): void {
+  private handleResize(forceReframeOutdoor = false): void {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    const isMobile = width < 720;
+    const isMobile =
+      Math.min(width, height) < 720 || (window.matchMedia?.('(pointer: coarse)').matches ?? false);
     const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 2.0 : 2.25);
 
     this.camera.aspect = width / height;
     if (this.activeRealm === 'indoor' && !this.flightActive) {
       this.camera.fov = this.getIndoorFov();
-    } else if (this.activeRealm === 'outdoor' && !this.flightActive && !this.hasInteracted) {
+    } else if (
+      this.activeRealm === 'outdoor' &&
+      !this.flightActive &&
+      (forceReframeOutdoor || !this.hasInteracted)
+    ) {
       const { pos, target } = this.getOutdoorCameraPose();
       this.camera.position.copy(pos);
       this.controls.target.copy(target);
@@ -1302,7 +1386,9 @@ export class SnowGlobeApp {
 
   public dispose(): void {
     this.renderer.setAnimationLoop(null);
+    if (this.orientationTimer !== null) window.clearTimeout(this.orientationTimer);
     window.removeEventListener('resize', this.boundResize);
+    window.removeEventListener('orientationchange', this.boundOrientationChange);
     this.renderer.domElement.removeEventListener('pointerdown', this.boundPointerDown);
     this.renderer.domElement.removeEventListener('pointermove', this.boundPointerMove);
     this.renderer.domElement.removeEventListener('pointerup', this.boundPointerUp);

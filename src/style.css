@@ -74,6 +74,26 @@ select:focus-visible {
   outline-offset: 2px;
 }
 
+/* Full-bleed viewport container (supports zero-flicker 90deg Virtual Landscape on portrait-locked phones & WeChat!) */
+#viewport-root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--night-ink);
+}
+
+body.is-virtual-landscape #viewport-root {
+  width: 100dvh;
+  height: 100vw;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
+}
+
 /* Full-bleed 3D WebGL stage */
 #canvas-host {
   position: fixed;
@@ -905,6 +925,24 @@ select:focus-visible {
 .quiet-pill--frost:hover {
   border-color: rgba(196, 234, 252, 0.88);
   background: linear-gradient(180deg, rgba(148, 210, 242, 0.34), var(--surface-glass-strong));
+}
+
+.quiet-pill--landscape {
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  gap: 5px;
+  border-color: rgba(214, 178, 115, 0.42);
+}
+
+.quiet-pill--landscape.is-active {
+  border-color: rgba(244, 214, 140, 0.85);
+  background: linear-gradient(180deg, rgba(214, 178, 115, 0.32), var(--surface-glass-strong));
+  color: #fff7e6;
+}
+
+.icon--rotate {
+  width: 15px;
+  height: 15px;
 }
 
 .quick-emoji {
@@ -2177,7 +2215,8 @@ body.is-frost-open #bottom-dock-wrap {
   .quiet-pill--brass span,
   .quiet-pill--hunt span,
   .quiet-pill--quick span,
-  .quiet-pill--frost span {
+  .quiet-pill--frost span,
+  .quiet-pill--landscape span {
     display: inline;
   }
 
@@ -2404,6 +2443,551 @@ body.is-frost-open #bottom-dock-wrap {
   .opening-letter-footnote {
     display: none;
   }
+}
+
+/* ============================================================================
+   Mobile Widescreen Landscape Mode (BOTH physical phone landscape e.g. 844x390
+   AND 1-tap Virtual Landscape mode on portrait-locked iPhone/WeChat screens!)
+   Gives a spacious, cinema-wide desktop-like viewing experience!
+   ============================================================================ */
+@media (max-height: 520px) and (orientation: landscape) {
+  #opening-veil {
+    padding: 10px max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
+  }
+
+  .lang-toggle--opening {
+    top: 10px;
+    right: max(14px, env(safe-area-inset-right));
+    padding: 5px 10px;
+    font-size: 0.74rem;
+  }
+
+  .envelope-stage {
+    gap: 10px;
+  }
+
+  .flying-envelope {
+    width: min(310px, calc(56dvh * 1.54));
+  }
+
+  .envelope-shadow {
+    margin-top: 8px;
+    height: 12px;
+  }
+
+  .env-stamp {
+    top: 8px;
+    right: 10px;
+    width: 30px;
+    height: 36px;
+  }
+
+  .env-postmark {
+    top: 14px;
+    right: 46px;
+    font-size: 0.52rem;
+  }
+
+  .env-wax-seal {
+    width: 44px;
+    height: 44px;
+  }
+
+  .env-face-copy {
+    bottom: 9px;
+  }
+
+  .env-kicker {
+    font-size: 0.54rem;
+  }
+
+  .env-recipient {
+    font-size: 1.18rem;
+  }
+
+  .env-sub {
+    font-size: 0.72rem;
+  }
+
+  .envelope-cue {
+    padding: 5px 14px;
+    font-size: 0.82rem;
+  }
+
+  .opening-letter-stage {
+    width: min(560px, 84vw);
+  }
+
+  .letter-envelope {
+    width: min(560px, 84vw);
+    max-height: 90dvh;
+    padding: 10px 18px 12px;
+  }
+
+  .letter-arch svg {
+    max-height: 58px;
+    object-fit: contain;
+  }
+
+  .wax-seal {
+    width: 30px;
+    height: 30px;
+    margin: -15px auto 2px;
+  }
+
+  .letter-body {
+    padding: 2px 6px 6px;
+  }
+
+  .letter-date {
+    margin-bottom: 2px;
+    font-size: 0.8rem;
+  }
+
+  .letter-salutation {
+    margin-bottom: 6px;
+    font-size: 1.32rem;
+  }
+
+  .letter-message {
+    margin-bottom: 8px;
+    font-size: 0.92rem;
+    line-height: 1.48;
+  }
+
+  .letter-signature {
+    font-size: 1.05rem;
+  }
+
+  .opening-letter-cta-wrap {
+    margin-top: 8px;
+    padding-top: 8px;
+    gap: 4px;
+  }
+
+  .enter-globe-btn {
+    padding: 8px 22px;
+    min-height: 36px;
+    font-size: 0.84rem;
+  }
+
+  .opening-letter-footnote {
+    display: none;
+  }
+
+  .letter-actions {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+
+  .paper-btn {
+    padding: 7px 14px;
+    font-size: 0.78rem;
+  }
+
+  /* Slim cinema-grade desktop-style HUD in landscape */
+  #top-bar {
+    padding: 8px max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left));
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-title {
+    font-size: 1.12rem;
+  }
+
+  .brand-dedication {
+    font-size: 0.82rem;
+  }
+
+  .top-right-actions {
+    gap: 6px;
+  }
+
+  .quiet-pill {
+    min-height: 30px;
+    padding: 5px 11px;
+    font-size: 0.75rem;
+    gap: 5px;
+  }
+
+  .quiet-pill span {
+    display: inline;
+  }
+
+  #ambient-quickbar {
+    top: 44px;
+    right: max(16px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+
+  .mood-pill-group {
+    padding: 3px;
+  }
+
+  .mood-dot-btn {
+    padding: 4px 6px;
+  }
+
+  .mood-dot-label {
+    display: none;
+  }
+
+  .quiet-pill--quick,
+  .quiet-pill--frost,
+  .quiet-pill--landscape {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 0.73rem;
+  }
+
+  #toast {
+    top: 78px;
+    padding: 6px 14px;
+    font-size: 0.84rem;
+    max-width: min(440px, 66vw);
+  }
+
+  #bottom-dock-wrap {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    gap: 6px;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  }
+
+  .scene-hint {
+    font-size: 0.7rem;
+    padding: 3px 11px;
+  }
+
+  .heirloom-dock {
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px 5px;
+    border-radius: 999px;
+  }
+
+  .dock-divider {
+    display: block;
+    height: 18px;
+  }
+
+  .dock-btn {
+    flex-direction: row;
+    min-height: 32px;
+    padding: 5px 11px;
+    gap: 5px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+  }
+
+  .dock-btn .icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .sub-tray {
+    padding: 6px 12px;
+  }
+
+  .sub-tray--music {
+    max-width: min(680px, 90vw);
+    padding: 7px 12px;
+    gap: 6px;
+  }
+
+  .music-track-row {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+  }
+
+  .music-track-row .tune-btn {
+    padding: 4px 9px;
+    font-size: 0.73rem;
+    white-space: nowrap;
+  }
+
+  .music-footer-row {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 5px;
+  }
+
+  .sub-tray--snow {
+    width: min(440px, 86vw);
+    padding: 7px 12px;
+  }
+
+  .hunt-card {
+    width: min(680px, 90vw);
+    max-height: 88dvh;
+    padding: 14px 18px 14px;
+  }
+
+  .hunt-title {
+    font-size: 1.4rem;
+  }
+
+  .hunt-sub {
+    font-size: 0.76rem;
+  }
+
+  .hunt-progress-row {
+    margin: 10px 0 12px;
+  }
+
+  .hunt-stamp-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+  }
+
+  .stamp-card {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .stamp-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.92rem;
+  }
+
+  .frost-window-frame {
+    border-width: 9px;
+  }
+
+  .frost-mullion-v--1 { left: 33.33%; }
+  .frost-mullion-v--2 { display: block; left: 66.66%; }
+
+  .frost-hint {
+    top: 10px;
+    font-size: 0.74rem;
+    padding: 5px 14px;
+  }
+
+  .frost-toolbar {
+    margin-bottom: 10px;
+    padding: 4px 6px;
+  }
+
+  .frost-toolbar .dock-btn {
+    min-height: 32px;
+    padding: 5px 11px;
+    font-size: 0.74rem;
+  }
+
+  .share-drawer {
+    width: min(440px, 64vw);
+    padding: 16px 18px;
+  }
+
+  .field-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* 1-Tap Virtual Landscape (rotated 90deg on portrait-locked phones): mirrors physical landscape & overrides portrait mobile rules! */
+body.is-virtual-landscape #top-bar {
+  padding: 8px 16px 4px 16px;
+  align-items: center;
+  gap: 10px;
+}
+
+body.is-virtual-landscape .brand-title {
+  font-size: 1.12rem;
+}
+
+body.is-virtual-landscape .brand-dedication {
+  font-size: 0.82rem;
+}
+
+body.is-virtual-landscape .top-right-actions {
+  gap: 6px;
+}
+
+body.is-virtual-landscape .quiet-pill {
+  min-height: 30px;
+  padding: 5px 11px;
+  font-size: 0.75rem;
+  gap: 5px;
+}
+
+body.is-virtual-landscape .quiet-pill span {
+  display: inline;
+}
+
+body.is-virtual-landscape #ambient-quickbar {
+  top: 44px;
+  right: 16px;
+  gap: 6px;
+}
+
+body.is-virtual-landscape .mood-pill-group {
+  padding: 3px;
+}
+
+body.is-virtual-landscape .mood-dot-btn {
+  padding: 4px 6px;
+}
+
+body.is-virtual-landscape .mood-dot-label {
+  display: none;
+}
+
+body.is-virtual-landscape .quiet-pill--quick,
+body.is-virtual-landscape .quiet-pill--frost,
+body.is-virtual-landscape .quiet-pill--landscape {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 0.73rem;
+}
+
+body.is-virtual-landscape #toast {
+  top: 78px;
+  padding: 6px 14px;
+  font-size: 0.84rem;
+  max-width: min(440px, 66%);
+}
+
+body.is-virtual-landscape #bottom-dock-wrap {
+  bottom: 8px;
+  gap: 6px;
+  padding: 0 16px;
+}
+
+body.is-virtual-landscape .scene-hint {
+  font-size: 0.7rem;
+  padding: 3px 11px;
+  max-width: 82%;
+}
+
+body.is-virtual-landscape .heirloom-dock {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 5px;
+  border-radius: 999px;
+}
+
+body.is-virtual-landscape .dock-divider {
+  display: block;
+  height: 18px;
+}
+
+body.is-virtual-landscape .dock-btn {
+  flex-direction: row;
+  min-height: 32px;
+  padding: 5px 11px;
+  gap: 5px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+
+body.is-virtual-landscape .dock-btn .icon {
+  width: 15px;
+  height: 15px;
+}
+
+body.is-virtual-landscape .sub-tray {
+  padding: 6px 12px;
+  max-width: 90%;
+}
+
+body.is-virtual-landscape .sub-tray--music {
+  width: min(660px, 90%);
+  padding: 7px 12px;
+  gap: 6px;
+}
+
+body.is-virtual-landscape .music-track-row {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 4px;
+}
+
+body.is-virtual-landscape .music-track-row .tune-btn {
+  padding: 4px 9px;
+  font-size: 0.73rem;
+  white-space: nowrap;
+}
+
+body.is-virtual-landscape .music-footer-row {
+  flex-direction: row;
+  align-items: center;
+  padding-top: 5px;
+}
+
+body.is-virtual-landscape .sub-tray--snow {
+  width: min(440px, 86%);
+  padding: 7px 12px;
+}
+
+body.is-virtual-landscape .hunt-card {
+  width: min(680px, 90%);
+  max-height: 88%;
+  padding: 14px 18px;
+}
+
+body.is-virtual-landscape .hunt-title {
+  font-size: 1.4rem;
+}
+
+body.is-virtual-landscape .hunt-stamp-grid {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+body.is-virtual-landscape .stamp-card {
+  padding: 8px 10px;
+}
+
+body.is-virtual-landscape .letter-envelope {
+  width: min(560px, 84%);
+  max-height: 90%;
+  padding: 10px 18px 12px;
+}
+
+body.is-virtual-landscape .letter-arch svg {
+  max-height: 58px;
+}
+
+body.is-virtual-landscape .frost-window-frame {
+  border-width: 9px;
+}
+
+body.is-virtual-landscape .frost-mullion-v--1 { left: 33.33%; }
+body.is-virtual-landscape .frost-mullion-v--2 { display: block; left: 66.66%; }
+
+body.is-virtual-landscape .frost-hint {
+  top: 10px;
+  font-size: 0.74rem;
+  padding: 5px 14px;
+}
+
+body.is-virtual-landscape .frost-toolbar {
+  margin-bottom: 10px;
+  padding: 4px 6px;
+}
+
+body.is-virtual-landscape .frost-toolbar .dock-btn {
+  min-height: 32px;
+  padding: 5px 11px;
+  font-size: 0.74rem;
+}
+
+body.is-virtual-landscape .share-drawer {
+  width: min(440px, 64%);
+  height: 100%;
+  padding: 16px 18px;
+}
+
+body.is-virtual-landscape .field-grid {
+  grid-template-columns: 1fr 1fr;
 }
 
 @media (prefers-reduced-motion: reduce) {
