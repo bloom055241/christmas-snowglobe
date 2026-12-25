@@ -483,6 +483,272 @@ export function createVolumetricPineBoughGeometry(
 }
 
 /**
+ * Tileable fine chevron-ribbed pine needle micro-detail normalMap + waxy roughnessMap
+ * so solid 3D evergreen foliage catches directional light with tactile botanical grain.
+ */
+function createSolidNeedleMicroMaps(): {
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const hCanvas = document.createElement('canvas');
+  hCanvas.width = size;
+  hCanvas.height = size;
+  const hctx = hCanvas.getContext('2d')!;
+  hctx.fillStyle = '#5c5c5c';
+  hctx.fillRect(0, 0, size, size);
+
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rctx = rCanvas.getContext('2d')!;
+  rctx.fillStyle = '#d4d4d4'; // ~0.83 velvety matte grooves
+  rctx.fillRect(0, 0, size, size);
+
+  // Dense overlapping chevron-angled evergreen needle ridges pointing along +V
+  for (let i = 0; i < 420; i += 1) {
+    const s = i * 19.37;
+    const x = seededRand(s) * size;
+    const y = seededRand(s + 1) * size;
+    const len = 18 + seededRand(s + 2) * 26;
+    const side = seededRand(s + 3) < 0.5 ? -1 : 1;
+    const angle = side * (0.28 + seededRand(s + 4) * 0.42);
+    const dx = Math.sin(angle) * len;
+    const dy = Math.cos(angle) * len;
+    const shade = 155 + Math.floor(seededRand(s + 5) * 90);
+    const rShade = 152 + Math.floor(seededRand(s + 6) * 32); // 0.60..0.72 waxy ridge sheen
+
+    for (const ox of [-size, 0, size]) {
+      for (const oy of [-size, 0, size]) {
+        const px = x + ox;
+        const py = y + oy;
+        if (px < -30 || px > size + 30 || py < -30 || py > size + 30) continue;
+
+        hctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
+        hctx.lineWidth = 2.4;
+        hctx.lineCap = 'round';
+        hctx.beginPath();
+        hctx.moveTo(px, py);
+        hctx.lineTo(px + dx, py + dy);
+        hctx.stroke();
+
+        rctx.strokeStyle = `rgb(${rShade},${rShade},${rShade})`;
+        rctx.lineWidth = 2.2;
+        rctx.lineCap = 'round';
+        rctx.beginPath();
+        rctx.moveTo(px, py);
+        rctx.lineTo(px + dx, py + dy);
+        rctx.stroke();
+      }
+    }
+  }
+
+  // Sobel tangent normal map from height canvas
+  const hData = hctx.getImageData(0, 0, size, size).data;
+  const nCanvas = document.createElement('canvas');
+  nCanvas.width = size;
+  nCanvas.height = size;
+  const nctx = nCanvas.getContext('2d')!;
+  const nImg = nctx.createImageData(size, size);
+  const nd = nImg.data;
+  const sampleH = (x: number, y: number): number => {
+    const wx = ((x % size) + size) % size;
+    const wy = ((y % size) + size) % size;
+    return hData[(wy * size + wx) * 4] / 255;
+  };
+  const strength = 2.2;
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const gx =
+        (sampleH(x + 1, y - 1) + 2 * sampleH(x + 1, y) + sampleH(x + 1, y + 1)) -
+        (sampleH(x - 1, y - 1) + 2 * sampleH(x - 1, y) + sampleH(x - 1, y + 1));
+      const gy =
+        (sampleH(x - 1, y + 1) + 2 * sampleH(x, y + 1) + sampleH(x + 1, y + 1)) -
+        (sampleH(x - 1, y - 1) + 2 * sampleH(x, y - 1) + sampleH(x + 1, y - 1));
+      const nx = -gx * strength;
+      const ny = -gy * strength;
+      const nz = 1.0;
+      const invLen = 1 / Math.hypot(nx, ny, nz);
+      const o = (y * size + x) * 4;
+      nd[o] = Math.round((nx * invLen * 0.5 + 0.5) * 255);
+      nd[o + 1] = Math.round((ny * invLen * 0.5 + 0.5) * 255);
+      nd[o + 2] = Math.round((nz * invLen * 0.5 + 0.5) * 255);
+      nd[o + 3] = 255;
+    }
+  }
+  nctx.putImageData(nImg, 0, 0);
+
+  const normalMap = new THREE.CanvasTexture(nCanvas);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(2, 2);
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(2, 2);
+
+  return { normalMap, roughnessMap };
+}
+
+/**
+ * 100% solid opaque compound 3D sculpted pine bough spray (oriented along +Z).
+ * Built from 7 closed diamond-ridged evergreen shoots with baked botanical
+ * emerald-to-spruce vertex colors and verified outward winding.
+ */
+function createSolidPineSprayGeometry(
+  width: number,
+  length: number,
+  mobileOptimized: boolean,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let vOffset = 0;
+
+  const cBase = new THREE.Color('#0d2f1c');
+  const cMid = new THREE.Color('#1d5a38');
+  const cTip = new THREE.Color('#327d50');
+  const tmpCol = new THREE.Color();
+
+  const stations = mobileOptimized ? [0, 0.3, 0.65, 1.0] : [0, 0.22, 0.5, 0.78, 1.0];
+  const sides = 6;
+
+  const addSculptedShoot = (
+    yaw: number,
+    pitch: number,
+    roll: number,
+    offsetZ: number,
+    shootW: number,
+    shootL: number,
+    yLift = 0,
+  ) => {
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll, 'YXZ'));
+    const v = new THREE.Vector3();
+    const cols = sides + 1;
+
+    for (let iz = 0; iz < stations.length; iz += 1) {
+      const tz = stations[iz];
+      // Swells smoothly from stem -> plump mid belly -> crisp pointed needle-bundle tip
+      const env =
+        tz < 0.42
+          ? THREE.MathUtils.lerp(0.36, 1.0, Math.sin((tz / 0.42) * (Math.PI / 2)))
+          : THREE.MathUtils.lerp(1.0, 0.08, Math.pow((tz - 0.42) / 0.58, 1.18));
+
+      const archY =
+        Math.sin(tz * Math.PI) * 0.06 * shootL -
+        tz * tz * 0.14 * shootL +
+        Math.pow(tz, 3.6) * 0.055 * shootL;
+      const sz = tz * shootL;
+      const halfW = shootW * 0.5 * env;
+
+      for (let ia = 0; ia <= sides; ia += 1) {
+        const a = (ia / sides) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        // Tall sculpted upper ridge (+0.48) and flatter underside (-0.24) for crisp light wrap
+        const ry = sa >= 0 ? shootW * 0.48 * env : shootW * 0.24 * env;
+        const lx = ca * halfW;
+        const ly = sa * ry + archY;
+        const lz = sz;
+
+        v.set(lx, ly, lz).applyQuaternion(q);
+        v.y += yLift;
+        v.z += offsetZ;
+        positions.push(v.x, v.y, v.z);
+        uvs.push(ia / sides, tz * 1.4);
+
+        if (tz < 0.5) tmpCol.copy(cBase).lerp(cMid, tz * 2);
+        else tmpCol.copy(cMid).lerp(cTip, (tz - 0.5) * 2);
+        const lum = sa < 0 ? 0.66 : sa > 0.65 ? 1.12 : 1.0;
+        colors.push(tmpCol.r * lum, tmpCol.g * lum, tmpCol.b * lum);
+      }
+    }
+
+    // Verified outward winding: (+a) x (+tz) points strictly outward -> (p00, p01, p10), (p01, p11, p10)
+    for (let iz = 0; iz < stations.length - 1; iz += 1) {
+      for (let ia = 0; ia < sides; ia += 1) {
+        const p00 = vOffset + iz * cols + ia;
+        const p01 = p00 + 1;
+        const p10 = p00 + cols;
+        const p11 = p10 + 1;
+        indices.push(p00, p01, p10, p01, p11, p10);
+      }
+    }
+
+    // Sharp closed tip vertex at tz = 1.04
+    const tipTz = 1.04;
+    const tipArchY =
+      Math.sin(Math.PI) * 0.06 * shootL -
+      tipTz * tipTz * 0.14 * shootL +
+      Math.pow(tipTz, 3.6) * 0.055 * shootL;
+    v.set(0, tipArchY, tipTz * shootL).applyQuaternion(q);
+    v.y += yLift;
+    v.z += offsetZ;
+    const tipIdx = vOffset + stations.length * cols;
+    positions.push(v.x, v.y, v.z);
+    uvs.push(0.5, 1.45);
+    colors.push(cTip.r * 1.12, cTip.g * 1.12, cTip.b * 1.12);
+
+    const lastRing = vOffset + (stations.length - 1) * cols;
+    for (let ia = 0; ia < sides; ia += 1) {
+      indices.push(lastRing + ia, lastRing + ia + 1, tipIdx);
+    }
+
+    vOffset = tipIdx + 1;
+  };
+
+  // 7 lush layered solid shoots (center hero + mid pair + lower fan pair + upper crown tuft pair)
+  addSculptedShoot(0, -0.02, 0, 0, width * 0.42, length * 1.02);
+  addSculptedShoot(0.52, -0.04, 0.18, length * 0.24, width * 0.36, length * 0.78);
+  addSculptedShoot(-0.52, -0.04, -0.18, length * 0.24, width * 0.36, length * 0.78);
+  addSculptedShoot(0.92, -0.08, 0.26, length * 0.08, width * 0.34, length * 0.64);
+  addSculptedShoot(-0.92, -0.08, -0.26, length * 0.08, width * 0.34, length * 0.64);
+  addSculptedShoot(0.3, 0.16, 0.12, length * 0.18, width * 0.3, length * 0.62, width * 0.09);
+  addSculptedShoot(-0.3, 0.16, -0.12, length * 0.18, width * 0.3, length * 0.62, width * 0.09);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Soft sculpted teardrop 3D snow cushion hugging the upper arch of a solid pine bough.
+ */
+function createSnowBoughPillowGeometry(width: number, length: number): THREE.BufferGeometry {
+  const geo = new THREE.SphereGeometry(1, 10, 8);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const startZ = 0.28 * length;
+  const endZ = 0.94 * length;
+
+  for (let i = 0; i < pos.count; i += 1) {
+    const ux = pos.getX(i); // -1..1
+    const uy = pos.getY(i); // -1..1
+    const uz = pos.getZ(i); // -1..1
+
+    const tz = (uz + 1) * 0.5; // 0..1 along pillow
+    // Teardrop width tapers softly toward outer bough tip
+    const taper = THREE.MathUtils.lerp(0.88, 0.52, tz) * (1 - 0.12 * tz * tz);
+    const sx = ux * width * 0.34 * taper;
+    const sz = THREE.MathUtils.lerp(startZ, endZ, tz);
+    const boughTz = sz / length;
+    const archY =
+      Math.sin(boughTz * Math.PI) * 0.06 * length -
+      boughTz * boughTz * 0.14 * length +
+      Math.pow(boughTz, 3.6) * 0.055 * length;
+    const puffyY = uy >= 0 ? uy * width * 0.14 : uy * width * 0.045;
+    pos.setXYZ(i, sx, archY + puffyY + width * 0.02, sz);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * Heirloom merged ornament geometry: blown glass sphere + fluted brass crown cap + eyelet ring.
  */
 function createHeirloomBaubleGeometry(radius: number): THREE.BufferGeometry {
@@ -651,14 +917,14 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
 
   // 2. Deep Midnight-Pine Inner Core Cone (solid dark evergreen heart so zero gaps ever show through!)
   const coreMat = new THREE.MeshStandardMaterial({
-    color: isIndoor ? '#05130b' : '#0a2117',
+    color: isIndoor ? '#05130b' : '#092215',
     emissive: isIndoor ? '#1b0f04' : '#000000',
     emissiveIntensity: isIndoor ? 0.42 : 0,
     roughness: 0.96,
     metalness: 0.0,
   });
   const innerCore = new THREE.Mesh(
-    new THREE.ConeGeometry(baseRadius * 0.7, canopyHeight * 0.95, 16, 6),
+    new THREE.ConeGeometry(baseRadius * (isIndoor ? 0.7 : 0.66), canopyHeight * 0.95, 16, 6),
     coreMat,
   );
   innerCore.position.y = canopyBase + canopyHeight * 0.48;
@@ -666,39 +932,63 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
   innerCore.receiveShadow = !isIndoor;
   group.add(innerCore);
 
-  // 3. Lush Botanical 5-Spray Woody-Twig Volumetric Pine Boughs (1 Single InstancedMesh Draw Call!)
-  const {
-    map: boughMap,
-    normalMap: boughNormal,
-    roughnessMap: boughRoughness,
-  } = createBotanicalPineBoughMaps(snowAmount, !mobileOptimized);
-  const boughGeo = createVolumetricPineBoughGeometry(baseRadius * 0.46, baseRadius * 0.59);
-  const boughMat = new THREE.MeshStandardMaterial({
-    map: boughMap,
-    normalMap: boughNormal,
-    normalScale: new THREE.Vector2(0.82, 0.82),
-    roughnessMap: boughRoughness,
-    vertexColors: true,
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: isIndoor ? 0.82 : 0.78,
-    metalness: 0.02,
-    emissive: isIndoor ? new THREE.Color('#241506') : new THREE.Color('#000000'),
-    emissiveIntensity: isIndoor ? 0.32 : 0.0,
-  });
+  // 3. Foliage: Indoor keeps botanical alpha-cutout 5-spray boughs;
+  //    Outdoor snow-globe tree uses 100% solid opaque 3D sculpted pine sprays + snow pillows!
+  let boughMap: THREE.CanvasTexture | null = null;
+  let boughNormal: THREE.CanvasTexture | null = null;
+  let boughRoughness: THREE.CanvasTexture | null = null;
+  let microMaps: { normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
+  let snowCapGeo: THREE.BufferGeometry | null = null;
+  let snowCapMat: THREE.MeshStandardMaterial | null = null;
+  let boughGeo: THREE.BufferGeometry;
+  let boughMat: THREE.MeshStandardMaterial;
+
+  if (isIndoor) {
+    const maps = createBotanicalPineBoughMaps(snowAmount, !mobileOptimized);
+    boughMap = maps.map;
+    boughNormal = maps.normalMap;
+    boughRoughness = maps.roughnessMap;
+    boughGeo = createVolumetricPineBoughGeometry(baseRadius * 0.46, baseRadius * 0.59);
+    boughMat = new THREE.MeshStandardMaterial({
+      map: boughMap,
+      normalMap: boughNormal,
+      normalScale: new THREE.Vector2(0.82, 0.82),
+      roughnessMap: boughRoughness,
+      vertexColors: true,
+      alphaTest: 0.36,
+      side: THREE.DoubleSide,
+      roughness: 0.82,
+      metalness: 0.02,
+      emissive: new THREE.Color('#241506'),
+      emissiveIntensity: 0.32,
+    });
+  } else {
+    microMaps = createSolidNeedleMicroMaps();
+    boughGeo = createSolidPineSprayGeometry(baseRadius * 0.48, baseRadius * 0.6, mobileOptimized);
+    boughMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      normalMap: microMaps.normalMap,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: microMaps.roughnessMap,
+      vertexColors: true,
+      roughness: 0.76,
+      metalness: 0.03,
+    });
+  }
 
   // High density organic evergreen tiers with natural sweeping silhouette rhythm
-  const ringCount = isIndoor ? (mobileOptimized ? 19 : 26) : mobileOptimized ? 14 : 19;
+  const ringCount = isIndoor ? (mobileOptimized ? 19 : 26) : mobileOptimized ? 13 : 18;
   const boughSpecs: Array<{
     pos: THREE.Vector3;
     rot: THREE.Euler;
     scl: THREE.Vector3;
     col: THREE.Color;
+    hasSnowCap: boolean;
   }> = [];
 
-  const cDeep = new THREE.Color(isIndoor ? '#829984' : '#96b4a6');
-  const cMid = new THREE.Color(isIndoor ? '#adc4ac' : '#c0d6ca');
-  const cWarmLit = new THREE.Color(isIndoor ? '#dbcca0' : '#d6e5f0');
+  const cDeep = new THREE.Color(isIndoor ? '#829984' : '#c6e0cf');
+  const cMid = new THREE.Color(isIndoor ? '#adc4ac' : '#e2f4e8');
+  const cWarmLit = new THREE.Color(isIndoor ? '#dbcca0' : '#eefaf0');
   const tmpCol = new THREE.Color();
 
   for (let rIdx = 0; rIdx < ringCount; rIdx += 1) {
@@ -707,7 +997,7 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
     const tierRadius = baseRadius * (1 - Math.pow(t, 0.9) * 0.91);
     const branchesInRing = Math.max(
       5,
-      Math.round((isIndoor ? (mobileOptimized ? 26 : 36) : mobileOptimized ? 18 : 25) * (1 - t * 0.74)),
+      Math.round((isIndoor ? (mobileOptimized ? 26 : 36) : mobileOptimized ? 16 : 22) * (1 - t * 0.74)),
     );
 
     for (let b = 0; b < branchesInRing; b += 1) {
@@ -726,24 +1016,28 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
       const roll = (seededRand(seed + 4) - 0.5) * 0.42;
 
       const lenScale =
-        THREE.MathUtils.lerp(1.24, 0.30, Math.pow(t, 0.85)) *
+        THREE.MathUtils.lerp(1.24, 0.3, Math.pow(t, 0.85)) *
         whorlRhythm *
-        (0.86 + seededRand(seed + 5) * 0.30);
+        (0.86 + seededRand(seed + 5) * 0.3);
       const widScale =
         THREE.MathUtils.lerp(1.18, 0.36, Math.pow(t, 0.85)) *
         (0.88 + seededRand(seed + 6) * 0.26);
 
       const shadeSeed = seededRand(seed + 7);
       tmpCol.copy(cDeep).lerp(cMid, shadeSeed * 0.78 + t * 0.22);
-      if (isIndoor && shadeSeed > 0.62) {
-        tmpCol.lerp(cWarmLit, 0.26);
+      if (shadeSeed > 0.62) {
+        tmpCol.lerp(cWarmLit, isIndoor ? 0.26 : 0.45);
       }
+
+      const snowChance = seededRand(seed + 9);
+      const hasSnowCap = !isIndoor && snowAmount > 0.25 && snowChance > 0.45 - t * 0.08;
 
       boughSpecs.push({
         pos: new THREE.Vector3(x, tierY + yOff, z),
         rot: new THREE.Euler(droopPitch, Math.atan2(x, z), roll, 'YXZ'),
         scl: new THREE.Vector3(widScale, 1.0, lenScale),
         col: tmpCol.clone(),
+        hasSnowCap,
       });
     }
   }
@@ -760,11 +1054,16 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
       rot: new THREE.Euler(-0.92, a, 0, 'YXZ'),
       scl: new THREE.Vector3(0.32, 0.85, 0.38),
       col: cMid.clone(),
+      hasSnowCap: !isIndoor && snowAmount > 0.25 && k % 2 === 0,
     });
   }
 
   const boughMesh = new THREE.InstancedMesh(boughGeo, boughMat, boughSpecs.length);
   const dummy = new THREE.Object3D();
+  const snowSpecs: Array<{ pos: THREE.Vector3; rot: THREE.Euler; scl: THREE.Vector3 }> = [];
+  const capOffset = new THREE.Vector3();
+  const capQuat = new THREE.Quaternion();
+
   boughSpecs.forEach((spec, i) => {
     dummy.position.copy(spec.pos);
     dummy.rotation.copy(spec.rot);
@@ -772,12 +1071,43 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
     dummy.updateMatrix();
     boughMesh.setMatrixAt(i, dummy.matrix);
     boughMesh.setColorAt(i, spec.col);
+
+    if (spec.hasSnowCap) {
+      capQuat.setFromEuler(spec.rot);
+      capOffset.set(0, baseRadius * 0.038, 0).applyQuaternion(capQuat);
+      snowSpecs.push({
+        pos: spec.pos.clone().add(capOffset),
+        rot: spec.rot.clone(),
+        scl: new THREE.Vector3(spec.scl.x * 0.92, 0.95, spec.scl.z * 0.94),
+      });
+    }
   });
   boughMesh.instanceMatrix.needsUpdate = true;
   if (boughMesh.instanceColor) boughMesh.instanceColor.needsUpdate = true;
   boughMesh.castShadow = !isIndoor;
   boughMesh.receiveShadow = !isIndoor;
   group.add(boughMesh);
+
+  // Soft sculpted 3D snow pillows nestled atop ~55% of outer snow-globe boughs
+  if (!isIndoor && snowSpecs.length > 0) {
+    snowCapGeo = createSnowBoughPillowGeometry(baseRadius * 0.48, baseRadius * 0.6);
+    snowCapMat = new THREE.MeshStandardMaterial({
+      color: '#e5f1fc',
+      roughness: 0.58,
+      metalness: 0.04,
+    });
+    const snowCapInst = new THREE.InstancedMesh(snowCapGeo, snowCapMat, snowSpecs.length);
+    snowSpecs.forEach((sp, i) => {
+      dummy.position.copy(sp.pos);
+      dummy.rotation.copy(sp.rot);
+      dummy.scale.copy(sp.scl);
+      dummy.updateMatrix();
+      snowCapInst.setMatrixAt(i, dummy.matrix);
+    });
+    snowCapInst.instanceMatrix.needsUpdate = true;
+    snowCapInst.receiveShadow = true;
+    group.add(snowCapInst);
+  }
 
   // 4. Heirloom Glossy Metallic Ornaments (merged sphere + fluted gold crown cap + eyelet!)
   const ornamentCount = isIndoor ? (mobileOptimized ? 60 : 88) : 36;
@@ -1101,9 +1431,13 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
       star.haloMat.opacity = Math.min(0.95, 0.62 + igniteEnergy * 0.32 + Math.sin(elapsed * 2.4) * 0.05);
     },
     dispose() {
-      boughMap.dispose();
-      boughNormal.dispose();
-      boughRoughness.dispose();
+      boughMap?.dispose();
+      boughNormal?.dispose();
+      boughRoughness?.dispose();
+      microMaps?.normalMap.dispose();
+      microMaps?.roughnessMap.dispose();
+      snowCapGeo?.dispose();
+      snowCapMat?.dispose();
       boughGeo.dispose();
       boughMat.dispose();
       baubleGeo.dispose();

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { createBotanicalPineBoughMaps, createVolumetricPineBoughGeometry } from './christmasTree';
 import { createHollyLeafGeometry, createSatinBowGeometry } from './craftGeometry';
 
 export const CABIN_POSITION = new THREE.Vector3(0.9, 0.135, -0.32);
@@ -209,6 +208,46 @@ function createVictorianLamppost(
   light.position.set(0, height + 0.05, 0);
   lampGroup.add(column, bar, miniWreath, bow, lanternGlass, lanternRoof, finial, light);
   return { group: lampGroup, light };
+}
+
+function createMiniPine(
+  scale: number,
+  barkMat: THREE.Material,
+  leafMat: THREE.Material,
+  snowMat: THREE.Material,
+  bulbMat: THREE.Material,
+  decorated = false,
+): THREE.Group {
+  const pine = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.03 * scale, 0.05 * scale, 0.2 * scale, 8), barkMat);
+  trunk.position.y = 0.1 * scale;
+  pine.add(trunk);
+
+  for (let i = 0; i < 4; i += 1) {
+    const r = (0.28 - i * 0.058) * scale;
+    const h = (0.34 - i * 0.045) * scale;
+    const y = (0.26 + i * 0.185) * scale;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), leafMat);
+    cone.position.y = y;
+    cone.rotation.y = i * 0.55;
+    cone.castShadow = true;
+    pine.add(cone);
+
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.84, h * 0.48, 9), snowMat);
+    cap.position.y = y + h * 0.26;
+    cap.rotation.y = i * 0.55;
+    pine.add(cap);
+
+    if (decorated && i < 3) {
+      for (let b = 0; b < 3; b += 1) {
+        const a = b * 2.1 + i * 1.1;
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.015 * scale, 6, 6), bulbMat);
+        dot.position.set(Math.cos(a) * r * 0.82, y - h * 0.22, Math.sin(a) * r * 0.82);
+        pine.add(dot);
+      }
+    }
+  }
+  return pine;
 }
 
 export function createWinterVillage(): WinterVillage {
@@ -803,20 +842,7 @@ export function createWinterVillage(): WinterVillage {
   buildFenceArc(0.28, 1.05, 5, 1.88);
   buildFenceArc(2.35, 3.25, 5, 1.92);
 
-  // 9. Botanical Snow-Flocked Mini-Pines (ALL 6 batched into 1 InstancedMesh of 5-spray volumetric boughs!)
-  const miniPineMaps = createBotanicalPineBoughMaps(0.88, false);
-  const miniBoughGeo = createVolumetricPineBoughGeometry(0.22, 0.28);
-  const miniBoughMat = new THREE.MeshStandardMaterial({
-    map: miniPineMaps.map,
-    normalMap: miniPineMaps.normalMap,
-    normalScale: new THREE.Vector2(0.7, 0.7),
-    roughnessMap: miniPineMaps.roughnessMap,
-    vertexColors: true,
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.82,
-  });
-
+  // 9. Restored Classic Tiered Snow-Capped Mini-Pines (v2.0-stable style)
   const pinePlacements: Array<[number, number, number, boolean]> = [
     [-1.48, -0.78, 1.08, true],
     [-1.12, -1.28, 0.86, false],
@@ -826,66 +852,11 @@ export function createWinterVillage(): WinterVillage {
     [1.22, 1.22, 0.64, true],
   ];
 
-  const miniBoughEntries: Array<{ mat: THREE.Matrix4; col: THREE.Color }> = [];
-  const mpDummy = new THREE.Object3D();
-  const cMiniDeep = new THREE.Color('#8cae9e');
-  const cMiniSnow = new THREE.Color('#cfe0f0');
-  const mpCol = new THREE.Color();
-
-  pinePlacements.forEach(([px, pz, s, dec], pIdx) => {
-    const py = sampleSnowHeight(px, pz) - 0.01;
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.026 * s, 0.052 * s, 0.22 * s, 7),
-      barkMat,
-    );
-    trunk.position.set(px, py + 0.1 * s, pz);
-    group.add(trunk);
-
-    const core = new THREE.Mesh(
-      new THREE.ConeGeometry(0.11 * s, 0.72 * s, 8),
-      leafMat,
-    );
-    core.position.set(px, py + 0.44 * s, pz);
-    group.add(core);
-
-    const rings = 7;
-    for (let r = 0; r < rings; r += 1) {
-      const t = r / (rings - 1);
-      const y = py + (0.19 + t * 0.68) * s;
-      const rad = (0.28 - t * 0.23) * s;
-      const cnt = Math.max(4, Math.round(7 * (1 - t * 0.45)));
-      for (let b = 0; b < cnt; b += 1) {
-        const a = (b / cnt) * Math.PI * 2 + r * 0.65 + pIdx * 0.4;
-        mpDummy.position.set(px + Math.cos(a) * rad * 0.26, y, pz + Math.sin(a) * rad * 0.26);
-        mpDummy.rotation.set(
-          THREE.MathUtils.lerp(0.28, -0.32, t),
-          Math.atan2(Math.cos(a), Math.sin(a)),
-          0,
-          'YXZ',
-        );
-        const sc = s * THREE.MathUtils.lerp(1.18, 0.42, t);
-        mpDummy.scale.set(sc, sc * 0.9, sc);
-        mpDummy.updateMatrix();
-        mpCol.copy(cMiniDeep).lerp(cMiniSnow, 0.25 + t * 0.55);
-        miniBoughEntries.push({ mat: mpDummy.matrix.clone(), col: mpCol.clone() });
-      }
-
-      if (dec && r < 4) {
-        const ba = r * 1.9 + pIdx;
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.015 * s, 6, 6), warmBulbMat);
-        dot.position.set(px + Math.cos(ba) * rad * 0.92, y - 0.02 * s, pz + Math.sin(ba) * rad * 0.92);
-        group.add(dot);
-      }
-    }
-  });
-  const miniBoughInst = new THREE.InstancedMesh(miniBoughGeo, miniBoughMat, miniBoughEntries.length);
-  miniBoughEntries.forEach((e, i) => {
-    miniBoughInst.setMatrixAt(i, e.mat);
-    miniBoughInst.setColorAt(i, e.col);
-  });
-  miniBoughInst.instanceMatrix.needsUpdate = true;
-  if (miniBoughInst.instanceColor) miniBoughInst.instanceColor.needsUpdate = true;
-  group.add(miniBoughInst);
+  for (const [px, pz, s, dec] of pinePlacements) {
+    const p = createMiniPine(s, barkMat, leafMat, roofSnowMat, warmBulbMat, dec);
+    p.position.set(px, sampleSnowHeight(px, pz) - 0.01, pz);
+    group.add(p);
+  }
 
   // 10. Festive Curved-Runner Wooden Sled stacked with miniature tied Christmas gifts!
   const sled = new THREE.Group();
@@ -973,11 +944,6 @@ export function createWinterVillage(): WinterVillage {
       });
       snowBump.dispose();
       cabinLogTex.dispose();
-      miniPineMaps.map.dispose();
-      miniPineMaps.normalMap.dispose();
-      miniPineMaps.roughnessMap.dispose();
-      miniBoughGeo.dispose();
-      miniBoughMat.dispose();
     },
   };
 }

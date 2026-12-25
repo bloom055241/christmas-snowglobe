@@ -529,3 +529,203 @@ export function createGiftWrapTexture(
 
   return { map, roughnessMap };
 }
+
+function hashPine(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+  return x - Math.floor(x);
+}
+
+/**
+ * Solid sculpted multi-tier scalloped evergreen pine tree geometry
+ * inspired by classic stylized cartoon pine illustrations:
+ * overlapping drooping pointed lobes, fluted valleys, multi-tone forest green
+ * vertex colors, sturdy tapered trunk, and subtle winter snow shoulders.
+ */
+export function createSculptedCartoonPineGeometry(options: {
+  height: number;
+  baseRadius: number;
+  tiers?: number;
+  seed?: number;
+}): {
+  foliageGeo: THREE.BufferGeometry;
+  snowGeo: THREE.BufferGeometry;
+  trunkGeo: THREE.BufferGeometry;
+} {
+  const { height, baseRadius, tiers = 6, seed = 1 } = options;
+
+  // 1. Sturdy tapered brown trunk with subtle flared base (~14% exposed below tier 0)
+  const trunkPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(baseRadius * 0.22, 0),
+    new THREE.Vector2(baseRadius * 0.175, height * 0.08),
+    new THREE.Vector2(baseRadius * 0.135, height * 0.18),
+    new THREE.Vector2(baseRadius * 0.09, height * 0.36),
+    new THREE.Vector2(0, height * 0.36),
+  ];
+  const trunkGeo = new THREE.LatheGeometry(trunkPts, 10);
+
+  // 2. Overlapping sculpted scalloped evergreen tiers + subtle upper snow mantles
+  const fPos: number[] = [];
+  const fCol: number[] = [];
+  const fIdx: number[] = [];
+  let fVertOffset = 0;
+
+  const sPos: number[] = [];
+  const sIdx: number[] = [];
+  let sVertOffset = 0;
+
+  const cShadowCollar = new THREE.Color('#0d2b1c');
+  const cValley = new THREE.Color('#133e28');
+  const cMainGreen = new THREE.Color('#1f5f3b');
+  const cSunRidge = new THREE.Color('#2f7b4c');
+  const cUnderside = new THREE.Color('#0a1e14');
+  const tmpCol = new THREE.Color();
+
+  for (let k = 0; k < tiers; k += 1) {
+    const tf = tiers > 1 ? k / (tiers - 1) : 0;
+    const isTop = k === tiers - 1;
+    const yTop = THREE.MathUtils.lerp(height * 0.42, height * 1.0, tf);
+    const yBot = THREE.MathUtils.lerp(height * 0.14, height * 0.74, tf);
+    const tierH = yTop - yBot;
+    const tierR = baseRadius * (1.0 - Math.pow(tf, 0.88) * 0.74);
+    const lobes = Math.round(9 - tf * 3);
+    const segsS = lobes * 6;
+    const phase = k * (Math.PI / lobes) + seed * 1.37;
+
+    // Precompute smooth per-lobe radial variance so adjacent lobes stay continuous
+    const lobeVars: number[] = [];
+    for (let l = 0; l < lobes; l += 1) {
+      lobeVars.push(0.93 + hashPine(seed * 73 + k * 19 + l * 7) * 0.14);
+    }
+    const sampleLobeVar = (sNorm: number): number => {
+      const f = sNorm * lobes;
+      const i0 = Math.floor(f) % lobes;
+      const i1 = (i0 + 1) % lobes;
+      const t = f - Math.floor(f);
+      const st = t * t * (3 - 2 * t);
+      return THREE.MathUtils.lerp(lobeVars[i0], lobeVars[i1], st);
+    };
+
+    const ringsV = 10; // 0=top apex, 1..7=outer scalloped skirt, 8=underside tuck, 9=bottom center
+    const cols = segsS + 1;
+
+    for (let v = 0; v < ringsV; v += 1) {
+      for (let s = 0; s <= segsS; s += 1) {
+        const sNorm = (s % segsS) / segsS;
+        const theta = sNorm * Math.PI * 2 + phase;
+        const lobeVar = sampleLobeVar(sNorm);
+        const wave = 0.5 + 0.5 * Math.cos(lobes * (sNorm * Math.PI * 2));
+        const ridge = Math.pow(wave, 1.45);
+
+        let r = 0;
+        let y = yTop;
+
+        if (v === 0) {
+          r = 0;
+          y = yTop;
+          tmpCol.copy(isTop ? cSunRidge : cShadowCollar);
+        } else if (v <= 7) {
+          const u = v / 7;
+          const flare = Math.pow(u, 0.82) + 0.18 * Math.pow(u, 2.6);
+          const lobeExt = 0.68 + 0.36 * ridge;
+          r = tierR * flare * lobeExt * lobeVar;
+          const hemDip = Math.pow(u, 2.2) * tierH * 0.24 * (ridge - 0.35);
+          y = THREE.MathUtils.lerp(yTop, yBot, Math.pow(u, 0.94)) - hemDip;
+
+          // Multi-tone forest green matching reference cartoon pine layers
+          tmpCol.copy(cValley).lerp(cMainGreen, THREE.MathUtils.smoothstep(ridge, 0.15, 0.72));
+          if (ridge > 0.55 && u > 0.3) {
+            const tipBoost =
+              THREE.MathUtils.smoothstep(ridge, 0.55, 0.98) *
+              THREE.MathUtils.smoothstep(u, 0.3, 0.92);
+            tmpCol.lerp(cSunRidge, tipBoost * 0.85);
+          }
+          if (!isTop && u < 0.34) {
+            tmpCol.lerp(cShadowCollar, (1 - u / 0.34) * 0.72);
+          }
+        } else if (v === 8) {
+          const lobeExt = 0.68 + 0.36 * ridge;
+          r = tierR * 1.18 * lobeExt * lobeVar * 0.84;
+          y = yBot + tierH * 0.08;
+          tmpCol.copy(cUnderside);
+        } else {
+          r = 0;
+          y = yBot + tierH * 0.16;
+          tmpCol.copy(cUnderside);
+        }
+
+        fPos.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
+        fCol.push(tmpCol.r, tmpCol.g, tmpCol.b);
+      }
+    }
+
+    // Verified outward winding: with x = r cos(theta), z = r sin(theta) and v advancing downward:
+    // (+theta) x (+v) points strictly outward -> (a, b, c) and (b, d, c).
+    for (let v = 0; v < ringsV - 1; v += 1) {
+      for (let s = 0; s < segsS; s += 1) {
+        const a = fVertOffset + v * cols + s;
+        const b = a + 1;
+        const c = a + cols;
+        const d = c + 1;
+        fIdx.push(a, b, c, b, d, c);
+      }
+    }
+    fVertOffset += ringsV * cols;
+
+    // Subtle sculpted upper winter snow mantle hugging the upper ridges (~30% upper crest)
+    const sRings = 5; // 0=apex, 1..4=upper shoulder draping slightly farther on convex ridges
+    const snowLift = baseRadius * 0.025;
+    for (let v = 0; v < sRings; v += 1) {
+      for (let s = 0; s <= segsS; s += 1) {
+        const sNorm = (s % segsS) / segsS;
+        const theta = sNorm * Math.PI * 2 + phase;
+        const lobeVar = sampleLobeVar(sNorm);
+        const wave = 0.5 + 0.5 * Math.cos(lobes * (sNorm * Math.PI * 2));
+        const ridge = Math.pow(wave, 1.45);
+
+        if (v === 0) {
+          sPos.push(0, yTop + snowLift * 1.15, 0);
+        } else {
+          const sv = v / (sRings - 1);
+          const maxU = 0.24 + 0.2 * ridge; // keeps ~70%+ of each tier rich pine green!
+          const u = sv * maxU;
+          const flare = Math.pow(u, 0.82) + 0.18 * Math.pow(u, 2.6);
+          const lobeExt = 0.68 + 0.36 * ridge;
+          const r = tierR * flare * lobeExt * lobeVar + (1 - sv * 0.45) * snowLift * 0.45;
+          const hemDip = Math.pow(u, 2.2) * tierH * 0.24 * (ridge - 0.35);
+          const taperDrop = sv === 1 ? snowLift * 0.9 : 0;
+          const y =
+            THREE.MathUtils.lerp(yTop, yBot, Math.pow(u, 0.94)) -
+            hemDip +
+            snowLift * (1 - sv * 0.55) -
+            taperDrop;
+          sPos.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
+        }
+      }
+    }
+
+    for (let v = 0; v < sRings - 1; v += 1) {
+      for (let s = 0; s < segsS; s += 1) {
+        const a = sVertOffset + v * cols + s;
+        const b = a + 1;
+        const c = a + cols;
+        const d = c + 1;
+        sIdx.push(a, b, c, b, d, c);
+      }
+    }
+    sVertOffset += sRings * cols;
+  }
+
+  const foliageGeo = new THREE.BufferGeometry();
+  foliageGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+  foliageGeo.setAttribute('color', new THREE.Float32BufferAttribute(fCol, 3));
+  foliageGeo.setIndex(fIdx);
+  foliageGeo.computeVertexNormals();
+
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  snowGeo.setIndex(sIdx);
+  snowGeo.computeVertexNormals();
+
+  return { foliageGeo, snowGeo, trunkGeo };
+}

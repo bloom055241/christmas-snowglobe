@@ -6,6 +6,7 @@ import {
   createHollyLeafGeometry,
   createMeltedCandleGeometry,
   createSatinBowGeometry,
+  createSculptedCartoonPineGeometry,
   createSculptedPineconeGeometry,
 } from './craftGeometry';
 
@@ -813,26 +814,27 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     visualGroup.add(gift);
   }
 
-  // 5. Realistic Botanical Snow-Flocked 5-Spray 3D Volumetric Pine Forest Ring
-  const {
-    map: forestBoughMap,
-    normalMap: forestBoughNormal,
-    roughnessMap: forestBoughRoughness,
-  } = createBotanicalPineBoughMaps(0.92, !isMobile);
-  const forestBoughGeo = createVolumetricPineBoughGeometry(0.95, 1.24);
-  const forestBoughMat = new THREE.MeshStandardMaterial({
-    map: forestBoughMap,
-    normalMap: forestBoughNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughnessMap: forestBoughRoughness,
+  // 5. Solid Sculpted Multi-Tier Scalloped Cartoon Pine Forest Ring (3 seeded archetypes)
+  const pineArchetypes = [1, 2, 3].map((s) =>
+    createSculptedCartoonPineGeometry({
+      height: 2.18,
+      baseRadius: 0.72,
+      tiers: 6,
+      seed: s,
+    }),
+  );
+  const forestFoliageMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
     vertexColors: true,
-    alphaTest: 0.36,
-    side: THREE.DoubleSide,
-    roughness: 0.84,
-    metalness: 0.02,
+    roughness: 0.76,
+    metalness: 0.03,
   });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#241610', roughness: 0.94 });
-  const darkCoreMat = new THREE.MeshStandardMaterial({ color: '#081b15', roughness: 0.95 });
+  const forestSnowCapMat = new THREE.MeshStandardMaterial({
+    color: '#dceaf8',
+    roughness: 0.64,
+    metalness: 0.04,
+  });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#3b2416', roughness: 0.92 });
 
   // Harmoniously framed forest skyline (outside full 360° mobile & desktop camera orbit radius!)
   const treeCoords: Array<[number, number, number, number]> = [
@@ -852,70 +854,20 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     [16.8, 11.2, 4.0, 14.3],
   ];
 
-  const forestBoughMatrices: Array<{ mat: THREE.Matrix4; col: THREE.Color }> = [];
-  const tiersPerTree = isMobile ? 11 : 15;
-  const cForestDeep = new THREE.Color('#86a49d');
-  const cForestSnow = new THREE.Color('#c8dced');
-  const tmpTreeCol = new THREE.Color();
-
-  for (const [tx, tz, sc, seed] of treeCoords) {
+  treeCoords.forEach(([tx, tz, sc, seed], i) => {
     const ty = snowY(tx, tz) - 0.06;
-    const treeH = sc * 2.15;
-    const baseR = sc * 0.56;
+    const arch = pineArchetypes[i % pineArchetypes.length];
+    const pine = new THREE.Group();
+    pine.position.set(tx, ty, tz);
+    pine.rotation.y = seed * 1.17;
+    pine.scale.setScalar(sc);
 
-    // Flared furrowed trunk + slim evergreen inner shadow core
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055 * sc, 0.135 * sc, 0.58 * sc, 9),
-      trunkMat,
-    );
-    trunk.position.set(tx, ty + 0.29 * sc, tz);
-    visualGroup.add(trunk);
-
-    const core = new THREE.Mesh(
-      new THREE.ConeGeometry(baseR * 0.36, treeH * 0.76, 10),
-      darkCoreMat,
-    );
-    core.position.set(tx, ty + 0.44 * sc + treeH * 0.38, tz);
-    visualGroup.add(core);
-
-    for (let rIdx = 0; rIdx < tiersPerTree; rIdx += 1) {
-      const t = rIdx / (tiersPerTree - 1);
-      const y = ty + 0.44 * sc + t * (treeH * 0.86);
-      const rad = baseR * (1 - Math.pow(t, 0.88) * 0.88);
-      const count = Math.max(5, Math.round((isMobile ? 10 : 14) * (1 - t * 0.62)));
-
-      for (let b = 0; b < count; b += 1) {
-        const s = seed * 31 + rIdx * 19 + b * 7;
-        const a = (b / count) * Math.PI * 2 + rIdx * 0.62 + (hash2(s, 1) - 0.5) * 0.45;
-        const rStart = rad * (0.16 + hash2(s, 2) * 0.28);
-        const px = tx + Math.cos(a) * rStart;
-        const pz = tz + Math.sin(a) * rStart;
-        const py = y + (hash2(s, 3) - 0.5) * 0.20 * sc;
-
-        const pitch = THREE.MathUtils.lerp(0.34, -0.34, Math.pow(t, 0.8)) + (hash2(s, 4) - 0.5) * 0.14;
-        const roll = (hash2(s, 5) - 0.5) * 0.36;
-        const lenS = THREE.MathUtils.lerp(1.58, 0.40, Math.pow(t, 0.85)) * (sc / 4.0) * (0.86 + hash2(s, 6) * 0.30);
-        const widS = THREE.MathUtils.lerp(1.62, 0.48, Math.pow(t, 0.85)) * (sc / 4.0) * (0.88 + hash2(s, 7) * 0.26);
-
-        dummy.position.set(px, py, pz);
-        dummy.rotation.set(pitch, Math.atan2(Math.cos(a), Math.sin(a)), roll, 'YXZ');
-        dummy.scale.set(widS, 1.0, lenS);
-        dummy.updateMatrix();
-
-        tmpTreeCol.copy(cForestDeep).lerp(cForestSnow, 0.28 + t * 0.46 + hash2(s, 8) * 0.22);
-        forestBoughMatrices.push({ mat: dummy.matrix.clone(), col: tmpTreeCol.clone() });
-      }
-    }
-  }
-
-  const forestInst = new THREE.InstancedMesh(forestBoughGeo, forestBoughMat, forestBoughMatrices.length);
-  forestBoughMatrices.forEach((item, i) => {
-    forestInst.setMatrixAt(i, item.mat);
-    forestInst.setColorAt(i, item.col);
+    const trunk = new THREE.Mesh(arch.trunkGeo, trunkMat);
+    const foliage = new THREE.Mesh(arch.foliageGeo, forestFoliageMat);
+    const snowCap = new THREE.Mesh(arch.snowGeo, forestSnowCapMat);
+    pine.add(trunk, foliage, snowCap);
+    visualGroup.add(pine);
   });
-  forestInst.instanceMatrix.needsUpdate = true;
-  if (forestInst.instanceColor) forestInst.instanceColor.needsUpdate = true;
-  visualGroup.add(forestInst);
 
   // 6. Unmistakable 5-Tier Centered Exterior Snowfall System (0% Off -> 45% Light -> 100% Cozy -> 155% Heavy -> 200% Blizzard!)
   const maxSnowCount = isMobile ? 3200 : 5800;
@@ -1048,11 +1000,14 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     dispose() {
       snowBump.dispose();
       snowNormal.dispose();
-      forestBoughMap.dispose();
-      forestBoughNormal.dispose();
-      forestBoughRoughness.dispose();
-      forestBoughGeo.dispose();
-      forestBoughMat.dispose();
+      for (const arch of pineArchetypes) {
+        arch.trunkGeo.dispose();
+        arch.foliageGeo.dispose();
+        arch.snowGeo.dispose();
+      }
+      forestFoliageMat.dispose();
+      forestSnowCapMat.dispose();
+      trunkMat.dispose();
       wreathMaps.map.dispose();
       wreathMaps.normalMap.dispose();
       wreathMaps.roughnessMap.dispose();
