@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import type { SceneRealm } from '../state/cardState';
+import {
+  createBeveledBoxGeometry,
+  createGiftWrapTexture,
+  createSatinBowGeometry,
+} from './craftGeometry';
 
 export interface GiftBoxSpec {
   position: [number, number, number];
@@ -29,6 +34,8 @@ export interface GiftBoxCollection {
   dispose: () => void;
 }
 
+const WRAP_PATTERNS = ['tartan', 'damask', 'stripe', 'dot'] as const;
+
 export function createGiftBoxCollection(
   realm: SceneRealm,
   specs: GiftBoxSpec[],
@@ -45,36 +52,45 @@ export function createGiftBoxCollection(
     root.position.set(spec.position[0], spec.position[1], spec.position[2]);
     root.rotation.y = spec.rotationY;
 
+    const pattern = WRAP_PATTERNS[idx % WRAP_PATTERNS.length];
+    const wrapTex = createGiftWrapTexture(spec.wrapColor, spec.ribbonColor, pattern);
     const wrapMat = new THREE.MeshStandardMaterial({
-      color: spec.wrapColor,
-      roughness: 0.54,
-      metalness: 0.08,
+      map: wrapTex.map,
+      roughnessMap: wrapTex.roughnessMap,
+      roughness: 0.92,
+      metalness: 0.14,
     });
     const ribbonMat = new THREE.MeshStandardMaterial({
       color: spec.ribbonColor,
       roughness: 0.24,
-      metalness: 0.78,
+      metalness: 0.8,
+    });
+    const tagMat = new THREE.MeshStandardMaterial({
+      color: '#f2e8d4',
+      roughness: 0.72,
+      metalness: 0.04,
     });
     const glowMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color('#ffda88').multiplyScalar(1.8),
       transparent: true,
       opacity: 0,
     });
-    disposables.push(wrapMat, ribbonMat, glowMat);
+    disposables.push(wrapTex.map, wrapTex.roughnessMap, wrapMat, ribbonMat, tagMat, glowMat);
 
-    // Box Base
+    // Beveled Box Base (smooth chamfered edges catch warm candlelight!)
     const bodyH = h * 0.78;
-    const bodyGeo = new THREE.BoxGeometry(w, bodyH, d);
+    const bevelR = Math.min(w, h, d) * 0.045;
+    const bodyGeo = createBeveledBoxGeometry(w, bodyH, d, bevelR, 2);
     const body = new THREE.Mesh(bodyGeo, wrapMat);
     body.position.y = bodyH * 0.5;
     body.castShadow = true;
     body.receiveShadow = true;
     root.add(body);
 
-    // Side ribbons around box body
-    const ribW = Math.min(w, d) * 0.17;
-    const rib1Geo = new THREE.BoxGeometry(ribW, bodyH + 0.004, d + 0.01);
-    const rib2Geo = new THREE.BoxGeometry(w + 0.01, bodyH + 0.006, ribW);
+    // Raised satin ribbons around box body
+    const ribW = Math.min(w, d) * 0.165;
+    const rib1Geo = createBeveledBoxGeometry(ribW, bodyH + 0.005, d + 0.012, 0.003, 1);
+    const rib2Geo = createBeveledBoxGeometry(w + 0.012, bodyH + 0.007, ribW, 0.003, 1);
     const rib1 = new THREE.Mesh(rib1Geo, ribbonMat);
     const rib2 = new THREE.Mesh(rib2Geo, ribbonMat);
     rib1.position.y = bodyH * 0.5;
@@ -88,39 +104,38 @@ export function createGiftBoxCollection(
     innerGlow.position.y = bodyH + 0.005;
     root.add(innerGlow);
 
-    // Hinged Lid Pivot (pivots at back edge so opening looks tactile and charming!)
+    // Hinged Beveled Lid Pivot
     const lidH = h * 0.26;
     const lidPivot = new THREE.Group();
     lidPivot.position.set(0, bodyH, -d * 0.52);
 
-    const lidGeo = new THREE.BoxGeometry(w * 1.06, lidH, d * 1.06);
+    const lidGeo = createBeveledBoxGeometry(w * 1.07, lidH, d * 1.07, bevelR, 2);
     const lid = new THREE.Mesh(lidGeo, wrapMat);
     lid.position.set(0, lidH * 0.5, d * 0.52);
     lid.castShadow = true;
     lidPivot.add(lid);
 
-    const lidRib1Geo = new THREE.BoxGeometry(ribW * 1.08, lidH + 0.008, d * 1.08);
-    const lidRib2Geo = new THREE.BoxGeometry(w * 1.08, lidH + 0.008, ribW * 1.08);
+    const lidRib1Geo = createBeveledBoxGeometry(ribW * 1.08, lidH + 0.009, d * 1.09, 0.003, 1);
+    const lidRib2Geo = createBeveledBoxGeometry(w * 1.09, lidH + 0.009, ribW * 1.08, 0.003, 1);
     const lidRib1 = new THREE.Mesh(lidRib1Geo, ribbonMat);
     const lidRib2 = new THREE.Mesh(lidRib2Geo, ribbonMat);
     lidRib1.position.copy(lid.position);
     lidRib2.position.copy(lid.position);
     lidPivot.add(lidRib1, lidRib2);
 
-    // Sculpted 4-loop ribbon bow atop the lid
-    const bowLoopGeo = new THREE.TorusGeometry(ribW * 0.82, ribW * 0.22, 8, 16);
-    for (let b = 0; b < 4; b += 1) {
-      const loop = new THREE.Mesh(bowLoopGeo, ribbonMat);
-      const a = (b * Math.PI) / 2 + Math.PI / 4;
-      loop.position.set(
-        Math.cos(a) * ribW * 0.65,
-        lidH + ribW * 0.42,
-        d * 0.52 + Math.sin(a) * ribW * 0.65,
-      );
-      loop.rotation.y = -a;
-      loop.rotation.x = 0.55;
-      lidPivot.add(loop);
-    }
+    // Sculpted lush satin bow + tiny parchment gift tag on the lid
+    const bowGeo = createSatinBowGeometry(Math.min(w, d) * 2.1);
+    const bow = new THREE.Mesh(bowGeo, ribbonMat);
+    bow.position.set(0, lidH + 0.02, d * 0.52);
+    bow.rotation.x = -Math.PI * 0.42;
+    lidPivot.add(bow);
+
+    const tagGeo = new THREE.BoxGeometry(w * 0.24, 0.005, d * 0.14);
+    const tag = new THREE.Mesh(tagGeo, tagMat);
+    tag.position.set(w * 0.22, lidH + 0.009, d * 0.52 + d * 0.18);
+    tag.rotation.y = 0.45;
+    lidPivot.add(tag);
+
     root.add(lidPivot);
 
     // Dedicated clickable hit mesh
@@ -132,7 +147,19 @@ export function createGiftBoxCollection(
     hitMesh.userData = { pickType: 'gift', realm, giftIndex: idx };
     root.add(hitMesh);
 
-    disposables.push(bodyGeo, rib1Geo, rib2Geo, innerGeo, lidGeo, lidRib1Geo, lidRib2Geo, bowLoopGeo, hitGeo, hitMat);
+    disposables.push(
+      bodyGeo,
+      rib1Geo,
+      rib2Geo,
+      innerGeo,
+      lidGeo,
+      lidRib1Geo,
+      lidRib2Geo,
+      bowGeo,
+      tagGeo,
+      hitGeo,
+      hitMat,
+    );
 
     group.add(root);
     gifts.push({

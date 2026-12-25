@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createSatinBowGeometry, createSculptedPineconeGeometry } from './craftGeometry';
 
 export interface ChristmasTreeOptions {
   height: number;
@@ -27,23 +28,28 @@ function seededRand(seed: number): number {
 }
 
 /**
- * High-resolution 512x512 botanical Nordmann Fir / Alpine Spruce bough spray texture + Sobel normal map.
- * Draws 1,600+ individual feathery needles radiating naturally from branched woody twigs:
- * - Deep velvety midnight-pine dark green for warm candlelit indoor trees (matching luxury reference photo!)
- * - Optional soft powdery moonlit snow flocked delicately over the upper needles for outdoor/globe trees!
+ * High-resolution botanical Nordmann Fir / Alpine Spruce bough spray texture
+ * with curved tapering individual needles, woody reddish-brown bark twigs,
+ * Sobel tangent normalMap, and per-needle waxy roughnessMap.
+ * (768x768 on desktop, 512x512 on mobile for crisp close-up needle fidelity.)
  */
-export function createBotanicalPineBoughMaps(snowAmount: number): {
+export function createBotanicalPineBoughMaps(
+  snowAmount: number,
+  highRes = true,
+): {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
 } {
-  const size = 512;
+  const size = highRes ? 768 : 512;
+  const s = size / 512;
+
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   ctx.clearRect(0, 0, size, size);
 
-  // Height canvas for crisp per-needle Sobel bump/normal lighting
   const hCanvas = document.createElement('canvas');
   hCanvas.width = size;
   hCanvas.height = size;
@@ -51,11 +57,18 @@ export function createBotanicalPineBoughMaps(snowAmount: number): {
   hctx.fillStyle = '#000000';
   hctx.fillRect(0, 0, size, size);
 
+  // Roughness canvas: woody bark ~0.88 (224), snow ~0.76 (194), waxy needles ~0.50 (128)
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = size;
+  rCanvas.height = size;
+  const rctx = rCanvas.getContext('2d')!;
+  rctx.fillStyle = 'rgb(200,200,200)';
+  rctx.fillRect(0, 0, size, size);
+
   const cx = size * 0.5;
   const stemBaseY = size * 0.96;
-  const stemTipY = size * 0.06;
+  const stemTipY = size * 0.05;
 
-  // Helper to paint a single lush feathered spruce shoot (woody stem + dense radiating fine needles)
   const drawSpruceShoot = (
     x0: number,
     y0: number,
@@ -68,137 +81,204 @@ export function createBotanicalPineBoughMaps(snowAmount: number): {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const baseAngle = Math.atan2(dy, dx);
+    const lenMul = s;
 
-    // 1. Deep shadow under-layer needles (creates lush velvety depth inside the bough!)
     ctx.lineCap = 'round';
     hctx.lineCap = 'round';
+    rctx.lineCap = 'round';
+
+    // 1. Deep shadow under-layer curved needles (lush velvety interior depth)
     for (let i = 0; i < needleCount; i += 1) {
       const t = i / Math.max(1, needleCount - 1);
       const px = x0 + dx * t;
       const py = y0 + dy * t;
-      const taper = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.92 + 0.14);
+      const taper = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.9 + 0.14);
       const r1 = seededRand(seedBase + i * 3.1);
       const r2 = seededRand(seedBase + i * 7.3);
       const r3 = seededRand(seedBase + i * 11.7);
 
       for (const side of [-1, 1]) {
         const sRand = side > 0 ? r1 : r2;
-        const spread = side * (0.42 + sRand * 0.58) * (1 - t * 0.35);
-        const ang = baseAngle + spread + (r3 - 0.5) * 0.14;
-        const len = maxNeedleLen * taper * (0.72 + sRand * 0.44);
-        const nx = px + Math.cos(ang) * len;
-        const ny = py + Math.sin(ang) * len;
+        const spread = side * (0.45 + sRand * 0.6) * (1 - t * 0.34);
+        const ang = baseAngle + spread + (r3 - 0.5) * 0.16;
+        const nLen = maxNeedleLen * lenMul * taper * (0.72 + sRand * 0.48);
+        const nx = px + Math.cos(ang) * nLen;
+        const ny = py + Math.sin(ang) * nLen;
+        // Subtle organic forward curve on every needle
+        const cAng = ang - side * 0.16;
+        const cxp = px + Math.cos(cAng) * (nLen * 0.52);
+        const cyp = py + Math.sin(cAng) * (nLen * 0.52);
 
-        // Deep dark shadow needle
-        const shade = Math.floor(r3 * 12);
-        ctx.strokeStyle = `rgb(${5 + shade}, ${20 + shade}, ${11 + Math.floor(shade * 0.6)})`;
-        ctx.lineWidth = 3.2 + (1 - t) * 1.4;
+        const shade = Math.floor(r3 * 10);
+        ctx.strokeStyle = `rgb(${4 + shade}, ${18 + shade}, ${10 + Math.floor(shade * 0.6)})`;
+        ctx.lineWidth = (3.4 + (1 - t) * 1.6) * lenMul;
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.lineTo(nx, ny);
+        ctx.quadraticCurveTo(cxp, cyp, nx, ny);
         ctx.stroke();
 
-        hctx.strokeStyle = `rgb(90,90,90)`;
-        hctx.lineWidth = 3.2;
+        hctx.strokeStyle = 'rgb(85,85,85)';
+        hctx.lineWidth = 3.2 * lenMul;
         hctx.beginPath();
         hctx.moveTo(px, py);
-        hctx.lineTo(nx, ny);
+        hctx.quadraticCurveTo(cxp, cyp, nx, ny);
         hctx.stroke();
+
+        rctx.strokeStyle = 'rgb(165,165,165)';
+        rctx.lineWidth = 3.0 * lenMul;
+        rctx.beginPath();
+        rctx.moveTo(px, py);
+        rctx.quadraticCurveTo(cxp, cyp, nx, ny);
+        rctx.stroke();
       }
     }
 
-    // 2. Central woody reddish-brown fir twig
-    ctx.strokeStyle = '#332014';
-    ctx.lineWidth = Math.max(2.2, maxNeedleLen * 0.085);
+    // 2. Reddish-brown woody fir twig spine
+    ctx.strokeStyle = '#3b2416';
+    ctx.lineWidth = Math.max(2.2, maxNeedleLen * 0.1 * lenMul);
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
     ctx.stroke();
 
-    // 3. Rich mid-tone & warm-lit top pine needles (dense feathery Nordmann fir look!)
-    for (let i = 0; i < needleCount * 1.35; i += 1) {
-      const t = i / Math.max(1, needleCount * 1.35 - 1);
+    ctx.strokeStyle = '#573620';
+    ctx.lineWidth = Math.max(1.2, maxNeedleLen * 0.045 * lenMul);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    rctx.strokeStyle = 'rgb(228,228,228)';
+    rctx.lineWidth = Math.max(2.5, maxNeedleLen * 0.1 * lenMul);
+    rctx.beginPath();
+    rctx.moveTo(x0, y0);
+    rctx.lineTo(x1, y1);
+    rctx.stroke();
+
+    // 3. Dense mid-tone & waxy glaucous-emerald top needles with subtle midrib sheen
+    const topCount = Math.round(needleCount * 1.65);
+    for (let i = 0; i < topCount; i += 1) {
+      const t = i / Math.max(1, topCount - 1);
       const px = x0 + dx * t;
       const py = y0 + dy * t;
-      const taper = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.94 + 0.12);
+      const taper = Math.sin(Math.pow(t, 0.72) * Math.PI * 0.94 + 0.1);
       const r1 = seededRand(seedBase + 500 + i * 4.3);
       const r2 = seededRand(seedBase + 900 + i * 6.7);
       const r3 = seededRand(seedBase + 1300 + i * 9.1);
+      const r4 = seededRand(seedBase + 1700 + i * 2.9);
 
       for (const side of [-1, 1]) {
         const sRand = side > 0 ? r1 : r2;
-        const spread = side * (0.28 + sRand * 0.68) * (1 - t * 0.34);
-        const ang = baseAngle + spread + (r3 - 0.5) * 0.16;
-        const len = maxNeedleLen * taper * (0.64 + sRand * 0.48);
-        const nx = px + Math.cos(ang) * len;
-        const ny = py + Math.sin(ang) * len;
+        const spread = side * (0.28 + sRand * 0.72) * (1 - t * 0.34);
+        const ang = baseAngle + spread + (r3 - 0.5) * 0.18;
+        const nLen = maxNeedleLen * lenMul * taper * (0.62 + sRand * 0.52);
+        const nx = px + Math.cos(ang) * nLen;
+        const ny = py + Math.sin(ang) * nLen;
+        const cAng = ang - side * (0.14 + r4 * 0.12);
+        const cxp = px + Math.cos(cAng) * (nLen * 0.54);
+        const cyp = py + Math.sin(cAng) * (nLen * 0.54);
 
-        // Deep rich Nordmann fir dark emerald -> olive pine tip (never pale plastic mint!)
-        const tipLift = t * 14 + r3 * 16;
-        const rCol = Math.round(12 + tipLift * 0.55);
-        const gCol = Math.round(38 + tipLift * 1.15);
-        const bCol = Math.round(20 + tipLift * 0.52);
+        // Rich Nordmann fir dark emerald -> subtle waxy olive/glaucous-blue outer tip
+        const tipLift = t * 18 + r3 * 20;
+        const blueSheen = r4 > 0.65 ? 8 : 0;
+        const rCol = Math.round(10 + tipLift * 0.52);
+        const gCol = Math.round(38 + tipLift * 1.24);
+        const bCol = Math.round(20 + tipLift * 0.58 + blueSheen);
         ctx.strokeStyle = `rgb(${rCol}, ${gCol}, ${bCol})`;
-        ctx.lineWidth = 2.0 + (1 - t) * 1.05;
+        ctx.lineWidth = (2.15 + (1 - t) * 1.05) * lenMul;
         ctx.beginPath();
         ctx.moveTo(px, py);
-        ctx.lineTo(nx, ny);
+        ctx.quadraticCurveTo(cxp, cyp, nx, ny);
         ctx.stroke();
 
-        const hv = Math.round(145 + r3 * 95);
+        // Delicate pale waxy midrib highlight on top-layer outer needles
+        if (r4 > 0.58 && t > 0.12) {
+          ctx.strokeStyle = `rgba(${Math.min(255, rCol + 42)}, ${Math.min(255, gCol + 58)}, ${Math.min(255, bCol + 38)}, 0.42)`;
+          ctx.lineWidth = Math.max(0.85, 0.9 * lenMul);
+          ctx.beginPath();
+          ctx.moveTo(px + (nx - px) * 0.18, py + (ny - py) * 0.18);
+          ctx.quadraticCurveTo(cxp, cyp, nx, ny);
+          ctx.stroke();
+        }
+
+        const hv = Math.round(145 + r3 * 102);
         hctx.strokeStyle = `rgb(${hv},${hv},${hv})`;
-        hctx.lineWidth = 2.1;
+        hctx.lineWidth = 2.1 * lenMul;
         hctx.beginPath();
         hctx.moveTo(px, py);
-        hctx.lineTo(nx, ny);
+        hctx.quadraticCurveTo(cxp, cyp, nx, ny);
         hctx.stroke();
 
-        // Crisp powdery alpine snow dusted organically onto upper/outer needle tips when snowAmount > 0!
-        if (snowAmount > 0.08 && t > 0.18 && r3 < snowAmount * (0.48 + t * 0.42)) {
-          const sx0 = px + (nx - px) * (0.36 + r1 * 0.25);
-          const sy0 = py + (ny - py) * (0.36 + r1 * 0.25);
-          ctx.strokeStyle = `rgba(218, 232, 246, ${0.58 + snowAmount * 0.34})`;
-          ctx.lineWidth = 2.6 + snowAmount * 1.4;
+        // Waxy cuticles reflect candlelight/moonlight softly (~0.48-0.58 roughness)
+        const rv = Math.round(118 + r4 * 34);
+        rctx.strokeStyle = `rgb(${rv},${rv},${rv})`;
+        rctx.lineWidth = 2.0 * lenMul;
+        rctx.beginPath();
+        rctx.moveTo(px, py);
+        rctx.quadraticCurveTo(cxp, cyp, nx, ny);
+        rctx.stroke();
+
+        // Crisp powdery alpine snow dusted organically onto upper/outer needle tips when snowAmount > 0
+        if (snowAmount > 0.08 && t > 0.14 && r3 < snowAmount * (0.5 + t * 0.42)) {
+          const sx0 = px + (nx - px) * (0.34 + r1 * 0.25);
+          const sy0 = py + (ny - py) * (0.34 + r1 * 0.25);
+          ctx.strokeStyle = `rgba(224, 236, 248, ${0.62 + snowAmount * 0.34})`;
+          ctx.lineWidth = (2.6 + snowAmount * 1.4) * lenMul;
           ctx.beginPath();
           ctx.moveTo(sx0, sy0);
           ctx.lineTo(nx, ny);
           ctx.stroke();
 
-          hctx.strokeStyle = 'rgb(245,245,245)';
-          hctx.lineWidth = 2.8;
+          hctx.strokeStyle = 'rgb(250,250,250)';
+          hctx.lineWidth = 2.8 * lenMul;
           hctx.beginPath();
           hctx.moveTo(sx0, sy0);
           hctx.lineTo(nx, ny);
           hctx.stroke();
+
+          rctx.strokeStyle = 'rgb(198,198,198)';
+          rctx.lineWidth = 2.6 * lenMul;
+          rctx.beginPath();
+          rctx.moveTo(sx0, sy0);
+          rctx.lineTo(nx, ny);
+          rctx.stroke();
         }
       }
     }
   };
 
-  // Multi-branched full spruce spray silhouette: main leader + 6 paired lateral sub-shoots!
-  drawSpruceShoot(cx, stemBaseY * 0.90, cx - 142, stemBaseY * 0.52, 54, 42, 11);
-  drawSpruceShoot(cx, stemBaseY * 0.90, cx + 142, stemBaseY * 0.52, 54, 42, 23);
-  drawSpruceShoot(cx, stemBaseY * 0.72, cx - 156, stemBaseY * 0.34, 52, 42, 37);
-  drawSpruceShoot(cx, stemBaseY * 0.72, cx + 156, stemBaseY * 0.34, 52, 42, 49);
-  drawSpruceShoot(cx, stemBaseY * 0.52, cx - 118, stemBaseY * 0.18, 44, 34, 61);
-  drawSpruceShoot(cx, stemBaseY * 0.52, cx + 118, stemBaseY * 0.18, 44, 34, 73);
-  drawSpruceShoot(cx, stemBaseY * 0.34, cx - 72, stemBaseY * 0.10, 34, 26, 89);
-  drawSpruceShoot(cx, stemBaseY * 0.34, cx + 72, stemBaseY * 0.10, 34, 26, 97);
-  drawSpruceShoot(cx, stemBaseY, cx, stemTipY, 64, 68, 109);
+  // Multi-branched full spruce spray silhouette: main leader + 6 paired asymmetric lateral shoots!
+  drawSpruceShoot(cx, stemBaseY * 0.91, cx - 146 * s, stemBaseY * 0.56, 54, 44, 11);
+  drawSpruceShoot(cx, stemBaseY * 0.89, cx + 150 * s, stemBaseY * 0.52, 54, 44, 23);
+  drawSpruceShoot(cx, stemBaseY * 0.74, cx - 164 * s, stemBaseY * 0.37, 52, 42, 37);
+  drawSpruceShoot(cx, stemBaseY * 0.71, cx + 160 * s, stemBaseY * 0.34, 52, 42, 49);
+  drawSpruceShoot(cx, stemBaseY * 0.56, cx - 130 * s, stemBaseY * 0.21, 46, 36, 61);
+  drawSpruceShoot(cx, stemBaseY * 0.54, cx + 126 * s, stemBaseY * 0.19, 46, 36, 73);
+  drawSpruceShoot(cx, stemBaseY * 0.38, cx - 86 * s, stemBaseY * 0.11, 36, 28, 89);
+  drawSpruceShoot(cx, stemBaseY * 0.36, cx + 82 * s, stemBaseY * 0.10, 36, 28, 97);
+  drawSpruceShoot(cx, stemBaseY * 0.22, cx - 42 * s, stemBaseY * 0.05, 26, 18, 131);
+  drawSpruceShoot(cx, stemBaseY * 0.21, cx + 44 * s, stemBaseY * 0.05, 26, 18, 149);
+  drawSpruceShoot(cx, stemBaseY, cx, stemTipY, 64, 72, 109);
 
-  // Soft snow pillows clinging atop central bough clusters when snowy
+  // Solid opaque bark patch right at UV (0.5, 0.04) so 3D woody branch geometry ALWAYS passes alphaTest!
+  ctx.fillStyle = '#4a2e1b';
+  ctx.fillRect(cx - 22 * s, size - 44 * s, 44 * s, 44 * s);
+  rctx.fillStyle = 'rgb(228,228,228)';
+  rctx.fillRect(cx - 22 * s, size - 44 * s, 44 * s, 44 * s);
+
+  // Soft bumpy crystalline snow pillows clinging atop central bough clusters when snowy
   if (snowAmount > 0.15) {
-    const pillowCount = Math.round(14 * snowAmount);
+    const pillowCount = Math.round(18 * snowAmount);
     for (let i = 0; i < pillowCount; i += 1) {
-      const t = 0.2 + seededRand(i * 19.3) * 0.65;
-      const sx = cx + (seededRand(i * 7.7) - 0.5) * 190 * (1 - t * 0.45);
+      const t = 0.18 + seededRand(i * 19.3) * 0.68;
+      const sx = cx + (seededRand(i * 7.7) - 0.5) * 204 * s * (1 - t * 0.44);
       const sy = stemBaseY * (1 - t) + stemTipY * t;
-      const rx = 18 + seededRand(i * 13.1) * 26;
-      const ry = 8 + seededRand(i * 5.9) * 12;
+      const rx = (16 + seededRand(i * 13.1) * 26) * s;
+      const ry = (7 + seededRand(i * 5.9) * 12) * s;
       const grad = ctx.createRadialGradient(sx, sy, 2, sx, sy, rx);
-      grad.addColorStop(0, `rgba(228, 239, 250, ${0.78 * snowAmount})`);
-      grad.addColorStop(0.65, `rgba(196, 214, 234, ${0.42 * snowAmount})`);
-      grad.addColorStop(1, 'rgba(196, 214, 234, 0)');
+      grad.addColorStop(0, `rgba(232, 242, 252, ${0.84 * snowAmount})`);
+      grad.addColorStop(0.62, `rgba(198, 216, 236, ${0.46 * snowAmount})`);
+      grad.addColorStop(1, 'rgba(198, 216, 236, 0)');
       ctx.fillStyle = grad;
       ctx.save();
       ctx.translate(sx, sy);
@@ -229,8 +309,8 @@ export function createBotanicalPineBoughMaps(snowAmount: number): {
   };
   for (let y = 0; y < nSize; y += 1) {
     for (let x = 0; x < nSize; x += 1) {
-      const dx = (lum(x + 1, y) - lum(x - 1, y)) * 2.4;
-      const dy = (lum(x, y + 1) - lum(x, y - 1)) * 2.4;
+      const dx = (lum(x + 1, y) - lum(x - 1, y)) * 2.8;
+      const dy = (lum(x, y + 1) - lum(x, y - 1)) * 2.8;
       const inv = 1 / Math.hypot(-dx, -dy, 1);
       const idx = (y * nSize + x) * 4;
       nImg.data[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
@@ -248,24 +328,89 @@ export function createBotanicalPineBoughMaps(snowAmount: number): {
   const normalMap = new THREE.CanvasTexture(nCanvas);
   normalMap.anisotropy = 4;
 
-  return { map, normalMap };
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.anisotropy = 4;
+
+  return { map, normalMap, roughnessMap };
 }
 
 /**
- * 3D Volumetric Cross-Arched Pine Bough Cluster Geometry:
- * Merges 3 curved, arched intersecting planes (top arching canopy fin + 2 angled lateral cross-fins
- * forming a full 3D volumetric evergreen bough cluster!) — NEVER looks flat or paper-thin from any
- * 360° angle, and NEVER looks like sharp plastic pyramids!
+ * True 3D Branched Woody-Twig + 5-Spray Curved Volumetric Needle Cluster Geometry
+ * with baked vertex-color Ambient Occlusion (deep shadowed inner stem -> luminous tips!).
+ * Looks full, feathery, and 3D cylindrical from ANY 360° camera angle.
  */
-export function createVolumetricPineBoughGeometry(width = 0.52, length = 0.62): THREE.BufferGeometry {
+export function createVolumetricPineBoughGeometry(
+  width = 0.52,
+  length = 0.62,
+): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
   let vOffset = 0;
 
-  // Helper to push a gracefully arched, drooping curved plane extending along +Z (from stem z=0 to tip z=length)
-  const addCurvedFin = (rollZ: number, pitchX: number, yawY: number, wScale: number, lScale: number, yShift: number) => {
+  // 1. Central 3D tapered woody branch + 2 angled lateral forks (UV pinned inside solid bark patch!)
+  const addTwigTube = (pts: THREE.Vector3[], baseR: number, tipR: number) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.TubeGeometry(curve, 5, baseR, 5, false);
+    const posAttr = tube.attributes.position as THREE.BufferAttribute;
+    const normAttr = tube.attributes.normal as THREE.BufferAttribute;
+    const uvAttr = tube.attributes.uv as THREE.BufferAttribute;
+    const idxAttr = tube.index!;
+
+    // Taper radius smoothly from baseR -> tipR along curve u
+    const tmp = new THREE.Vector3();
+    for (let i = 0; i < posAttr.count; i += 1) {
+      const u = uvAttr.getX(i);
+      const center = curve.getPointAt(THREE.MathUtils.clamp(u, 0, 1));
+      const scale = THREE.MathUtils.lerp(1.0, tipR / Math.max(0.001, baseR), u);
+      tmp.fromBufferAttribute(posAttr, i).sub(center).multiplyScalar(scale).add(center);
+      positions.push(tmp.x, tmp.y, tmp.z);
+      normals.push(normAttr.getX(i), normAttr.getY(i), normAttr.getZ(i));
+      // Pin to guaranteed opaque bark swatch at (0.5, 0.04)
+      uvs.push(0.5, 0.04);
+      // Deep inner bark AO
+      const ao = THREE.MathUtils.lerp(0.52, 0.88, u);
+      colors.push(ao * 0.95, ao * 0.78, ao * 0.65);
+    }
+    for (let i = 0; i < idxAttr.count; i += 1) {
+      indices.push(vOffset + idxAttr.getX(i));
+    }
+    vOffset += posAttr.count;
+    tube.dispose();
+  };
+
+  addTwigTube(
+    [
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 0.015 * length, 0.42 * length),
+      new THREE.Vector3(0, -0.055 * length, 0.82 * length),
+    ],
+    Math.max(0.008, width * 0.026),
+    Math.max(0.003, width * 0.009),
+  );
+  for (const side of [-1, 1]) {
+    addTwigTube(
+      [
+        new THREE.Vector3(0, 0.01 * length, 0.28 * length),
+        new THREE.Vector3(side * 0.14 * width, -0.012 * length, 0.56 * length),
+      ],
+      Math.max(0.005, width * 0.015),
+      Math.max(0.0025, width * 0.006),
+    );
+  }
+
+  // 2. Five curved, cupped, multi-angled needle spray fins with baked Ambient Occlusion
+  const addCurvedFin = (
+    rollZ: number,
+    pitchX: number,
+    yawY: number,
+    wScale: number,
+    lScale: number,
+    yShift: number,
+    tipCurl: number,
+  ) => {
     const segX = 2;
     const segZ = 3;
     const w = width * wScale;
@@ -281,19 +426,27 @@ export function createVolumetricPineBoughGeometry(width = 0.52, length = 0.62): 
         const tx = ix / segX; // 0 left -> 1 right
         const sx = (tx - 0.5) * w;
         const sz = tz * len;
-        // Graceful arch upward near middle + soft evergreen droop at the outer tip + subtle cross-cupping
-        const archY = Math.sin(tz * Math.PI) * 0.045 * len - Math.pow(tz, 2.2) * 0.14 * len;
-        const cupY = -Math.abs(tx - 0.5) * 0.065 * w;
+        // Graceful arch upward -> gentle mid droop -> authentic Nordmann-fir upward tip curl!
+        const archY =
+          Math.sin(tz * Math.PI) * 0.048 * len -
+          Math.pow(tz, 2.0) * 0.13 * len +
+          Math.pow(tz, 4.0) * tipCurl * len;
+        const cupY = -Math.abs(tx - 0.5) * 0.08 * w;
 
         v.set(sx, archY + cupY + yShift, sz).applyQuaternion(q);
         positions.push(v.x, v.y, v.z);
 
-        // Outward-and-upward rounded canopy normal for lush soft volumetric shading!
-        n.set((tx - 0.5) * 0.55, 0.85, tz * 0.42).normalize().applyQuaternion(q);
+        // Rounded upward-and-outward normal for lush volumetric light wrap
+        n.set((tx - 0.5) * 0.62, 0.82, tz * 0.44).normalize().applyQuaternion(q);
         normals.push(n.x, n.y, n.z);
 
-        // Map UV so v=0 is stem base (bottom of texture) and v=1 is feathery tip (top of texture)
         uvs.push(tx, tz);
+
+        // Baked vertex Ambient Occlusion: darker deep interior stem (0.48) -> bright outer tips (1.0)
+        const edgeBoost = Math.abs(tx - 0.5) * 0.18;
+        const ao = THREE.MathUtils.clamp(0.48 + tz * 0.46 + edgeBoost, 0.46, 1.0);
+        // Subtle cool-shadow interior to warm sunlit tip shift
+        colors.push(ao * 0.96, ao * 1.0, ao * 0.95);
       }
     }
 
@@ -311,78 +464,62 @@ export function createVolumetricPineBoughGeometry(width = 0.52, length = 0.62): 
     vOffset += (segX + 1) * (segZ + 1);
   };
 
-  // Fin 1: Main horizontal drooping canopy spray
-  addCurvedFin(0, 0.02, 0, 1.0, 1.0, 0.0);
-  // Fin 2 & 3: Angled 3D cross-flared volumetric needle sprays (eliminates flat edge-on disappearance!)
-  addCurvedFin(0.74, -0.06, 0.14, 0.82, 0.90, 0.015);
-  addCurvedFin(-0.74, -0.06, -0.14, 0.82, 0.90, 0.015);
+  // Top overarching canopy spray with subtle upward Nordmann-fir tip curl
+  addCurvedFin(0, 0.04, 0, 1.04, 1.02, 0.008, 0.065);
+  // Two diagonal upper-side whorl sprays
+  addCurvedFin(0.68, -0.05, 0.15, 0.88, 0.94, 0.012, 0.045);
+  addCurvedFin(-0.68, -0.05, -0.15, 0.88, 0.94, 0.012, 0.045);
+  // Two cross-flared lower under-sprays (eliminates flat profile from any angle!)
+  addCurvedFin(1.18, -0.10, 0.08, 0.72, 0.82, -0.006, 0.03);
+  addCurvedFin(-1.18, -0.10, -0.08, 0.72, 0.82, -0.006, 0.03);
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   return geo;
 }
 
 /**
- * Refined, petite velvet satin ribbon bow (slim tasteful loops + delicate flowing tails —
- * NOT chunky cartoon macaroni rings!).
+ * Heirloom merged ornament geometry: blown glass sphere + fluted brass crown cap + eyelet ring.
  */
-function createDelicateRibbonBowGeometry(scale = 1.0): THREE.BufferGeometry {
+function createHeirloomBaubleGeometry(radius: number): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const pushPart = (g: THREE.BufferGeometry, pos: [number, number, number], rot: [number, number, number], scl: [number, number, number]) => {
-    const m = new THREE.Matrix4().compose(
-      new THREE.Vector3(...pos),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
-      new THREE.Vector3(...scl),
-    );
-    const cloned = g.index ? g.toNonIndexed() : g.clone();
-    cloned.applyMatrix4(m);
-    parts.push(cloned);
-    g.dispose();
-  };
+  const ball = new THREE.SphereGeometry(radius, 12, 10);
+  parts.push(ball.index ? ball.toNonIndexed() : ball);
+  ball.dispose();
 
-  // Small puffed satin knot
-  pushPart(new THREE.SphereGeometry(0.018 * scale, 7, 6), [0, 0, 0.008 * scale], [0, 0, 0], [1.05, 0.9, 0.72]);
+  const cap = new THREE.CylinderGeometry(radius * 0.28, radius * 0.36, radius * 0.32, 10);
+  cap.translate(0, radius * 0.98, 0);
+  parts.push(cap.index ? cap.toNonIndexed() : cap);
+  cap.dispose();
 
-  // Delicate slim left & right satin loops
-  for (const s of [-1, 1]) {
-    pushPart(
-      new THREE.TorusGeometry(0.032 * scale, 0.0082 * scale, 6, 12),
-      [s * 0.036 * scale, 0.008 * scale, 0],
-      [0.16, s * -0.26, s * 0.24],
-      [1.18, 0.72, 0.52],
-    );
-    // Slender draped hanging ribbon tails
-    pushPart(
-      new THREE.BoxGeometry(0.014 * scale, 0.095 * scale, 0.004 * scale),
-      [s * 0.024 * scale, -0.056 * scale, 0.004 * scale],
-      [0.08, s * 0.14, s * 0.26],
-      [1, 1, 1],
-    );
-  }
+  const ring = new THREE.TorusGeometry(radius * 0.2, radius * 0.055, 6, 10);
+  ring.translate(0, radius * 1.24, 0);
+  parts.push(ring.index ? ring.toNonIndexed() : ring);
+  ring.dispose();
 
-  let totalVerts = 0;
-  for (const p of parts) totalVerts += p.attributes.position.count;
-  const posArr = new Float32Array(totalVerts * 3);
-  const normArr = new Float32Array(totalVerts * 3);
-  let offset = 0;
+  let total = 0;
+  for (const p of parts) total += p.attributes.position.count;
+  const pos = new Float32Array(total * 3);
+  const norm = new Float32Array(total * 3);
+  let off = 0;
   for (const p of parts) {
-    posArr.set(p.attributes.position.array as Float32Array, offset * 3);
-    normArr.set(p.attributes.normal.array as Float32Array, offset * 3);
-    offset += p.attributes.position.count;
+    pos.set(p.attributes.position.array as Float32Array, off * 3);
+    norm.set(p.attributes.normal.array as Float32Array, off * 3);
+    off += p.attributes.position.count;
     p.dispose();
   }
   const merged = new THREE.BufferGeometry();
-  merged.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-  merged.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
+  merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
   return merged;
 }
 
 /**
- * Slender Sculpted 8-Point Antique-Gold Bethlehem Starburst Finial Topper
- * (crisp elegant golden rays matching the heirloom parlor reference photo!).
+ * Slender Sculpted 8-Point Antique-Gold Bethlehem Starburst Finial Topper.
  */
 function createBethlehemStarMesh(radius: number): {
   group: THREE.Group;
@@ -428,7 +565,6 @@ function createBethlehemStarMesh(radius: number): {
   starB.rotation.y = Math.PI / 2;
   group.add(starA, starB);
 
-  // Subtle golden starburst lens halo around the topper (warm amber, NOT blown-out white!)
   const haloCanvas = document.createElement('canvas');
   haloCanvas.width = 128;
   haloCanvas.height = 128;
@@ -474,25 +610,40 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
   const canopyBase = trunkHeight * (isIndoor ? 0.44 : 0.58);
   const canopyHeight = height - canopyBase;
 
-  // 1. Dark Furrowed Pine Trunk + Deep Crimson-Gold Quilted Tree Skirt Indoors
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#2b180e', roughness: 0.94 });
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(baseRadius * 0.08, baseRadius * 0.15, trunkHeight * 1.35, 12),
-    trunkMat,
-  );
-  trunk.position.y = trunkHeight * 0.65;
+  // 1. Fluted Tapered Pine Bark Trunk with Root Flare + Quilted Crimson-Gold Skirt Indoors
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#331d11', roughness: 0.94 });
+  const trunkPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(baseRadius * 0.21, 0),
+    new THREE.Vector2(baseRadius * 0.16, trunkHeight * 0.25),
+    new THREE.Vector2(baseRadius * 0.125, trunkHeight * 0.68),
+    new THREE.Vector2(baseRadius * 0.085, trunkHeight * 1.35),
+    new THREE.Vector2(0, trunkHeight * 1.35),
+  ];
+  const trunk = new THREE.Mesh(new THREE.LatheGeometry(trunkPts, 14), trunkMat);
   trunk.castShadow = !isIndoor;
   group.add(trunk);
 
   if (isIndoor) {
     const skirtMat = new THREE.MeshStandardMaterial({ color: '#5c121f', roughness: 0.88, metalness: 0.04 });
     const skirtTrimMat = new THREE.MeshStandardMaterial({ color: '#cfa458', roughness: 0.36, metalness: 0.72 });
-    const skirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(baseRadius * 0.18, baseRadius * 0.92, 0.055, 28),
-      skirtMat,
-    );
+    const skirtGeo = new THREE.CylinderGeometry(baseRadius * 0.18, baseRadius * 0.94, 0.06, 36);
+    const sPos = skirtGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < sPos.count; i += 1) {
+      const px = sPos.getX(i);
+      const py = sPos.getY(i);
+      const pz = sPos.getZ(i);
+      const r = Math.hypot(px, pz);
+      if (r > baseRadius * 0.35) {
+        const a = Math.atan2(pz, px);
+        const pleat = Math.sin(a * 14) * 0.012;
+        sPos.setY(i, py + pleat);
+      }
+    }
+    skirtGeo.computeVertexNormals();
+    const skirt = new THREE.Mesh(skirtGeo, skirtMat);
     skirt.position.y = 0.048;
-    const skirtTrim = new THREE.Mesh(new THREE.TorusGeometry(baseRadius * 0.91, 0.016, 8, 36), skirtTrimMat);
+    const skirtTrim = new THREE.Mesh(new THREE.TorusGeometry(baseRadius * 0.93, 0.016, 8, 40), skirtTrimMat);
     skirtTrim.rotation.x = Math.PI / 2;
     skirtTrim.position.y = 0.036;
     group.add(skirt, skirtTrim);
@@ -500,14 +651,14 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
 
   // 2. Deep Midnight-Pine Inner Core Cone (solid dark evergreen heart so zero gaps ever show through!)
   const coreMat = new THREE.MeshStandardMaterial({
-    color: isIndoor ? '#06150c' : '#0b2319',
-    emissive: isIndoor ? '#1c1004' : '#000000',
-    emissiveIntensity: isIndoor ? 0.45 : 0,
+    color: isIndoor ? '#05130b' : '#0a2117',
+    emissive: isIndoor ? '#1b0f04' : '#000000',
+    emissiveIntensity: isIndoor ? 0.42 : 0,
     roughness: 0.96,
     metalness: 0.0,
   });
   const innerCore = new THREE.Mesh(
-    new THREE.ConeGeometry(baseRadius * 0.72, canopyHeight * 0.95, 16, 6),
+    new THREE.ConeGeometry(baseRadius * 0.7, canopyHeight * 0.95, 16, 6),
     coreMat,
   );
   innerCore.position.y = canopyBase + canopyHeight * 0.48;
@@ -515,24 +666,29 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
   innerCore.receiveShadow = !isIndoor;
   group.add(innerCore);
 
-  // 3. Lush Botanical 3D Volumetric Cross-Arched Feathery Pine Boughs (1 Single InstancedMesh Draw Call!)
-  const { map: boughMap, normalMap: boughNormal } = createBotanicalPineBoughMaps(snowAmount);
-  const boughGeo = createVolumetricPineBoughGeometry(baseRadius * 0.44, baseRadius * 0.56);
+  // 3. Lush Botanical 5-Spray Woody-Twig Volumetric Pine Boughs (1 Single InstancedMesh Draw Call!)
+  const {
+    map: boughMap,
+    normalMap: boughNormal,
+    roughnessMap: boughRoughness,
+  } = createBotanicalPineBoughMaps(snowAmount, !mobileOptimized);
+  const boughGeo = createVolumetricPineBoughGeometry(baseRadius * 0.46, baseRadius * 0.59);
   const boughMat = new THREE.MeshStandardMaterial({
     map: boughMap,
     normalMap: boughNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    alphaTest: 0.38,
+    normalScale: new THREE.Vector2(0.82, 0.82),
+    roughnessMap: boughRoughness,
+    vertexColors: true,
+    alphaTest: 0.36,
     side: THREE.DoubleSide,
-    roughness: isIndoor ? 0.86 : 0.80,
+    roughness: isIndoor ? 0.82 : 0.78,
     metalness: 0.02,
-    // Subtle warm amber internal light bounce on indoor pine needles (signature cozy candlelit glow!)
     emissive: isIndoor ? new THREE.Color('#241506') : new THREE.Color('#000000'),
-    emissiveIntensity: isIndoor ? 0.34 : 0.0,
+    emissiveIntensity: isIndoor ? 0.32 : 0.0,
   });
 
-  // High density organic evergreen tiers (zero sparse edges, zero geometric spikes!)
-  const ringCount = isIndoor ? (mobileOptimized ? 19 : 25) : mobileOptimized ? 14 : 18;
+  // High density organic evergreen tiers with natural sweeping silhouette rhythm
+  const ringCount = isIndoor ? (mobileOptimized ? 19 : 26) : mobileOptimized ? 14 : 19;
   const boughSpecs: Array<{
     pos: THREE.Vector3;
     rot: THREE.Euler;
@@ -540,40 +696,45 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
     col: THREE.Color;
   }> = [];
 
-  const cDeep = new THREE.Color(isIndoor ? '#7e9482' : '#96b4a6');
-  const cMid = new THREE.Color(isIndoor ? '#a8bfa8' : '#bdd4c8');
-  const cWarmLit = new THREE.Color(isIndoor ? '#d6c89e' : '#d2e2ee');
+  const cDeep = new THREE.Color(isIndoor ? '#829984' : '#96b4a6');
+  const cMid = new THREE.Color(isIndoor ? '#adc4ac' : '#c0d6ca');
+  const cWarmLit = new THREE.Color(isIndoor ? '#dbcca0' : '#d6e5f0');
   const tmpCol = new THREE.Color();
 
   for (let rIdx = 0; rIdx < ringCount; rIdx += 1) {
-    const t = rIdx / (ringCount - 1); // 0 bottom -> 1 top
+    const t = rIdx / (ringCount - 1);
     const tierY = canopyBase + t * canopyHeight * 0.96;
-    const tierRadius = baseRadius * (1 - Math.pow(t, 0.90) * 0.91);
+    const tierRadius = baseRadius * (1 - Math.pow(t, 0.9) * 0.91);
     const branchesInRing = Math.max(
       5,
-      Math.round((isIndoor ? (mobileOptimized ? 26 : 36) : mobileOptimized ? 18 : 24) * (1 - t * 0.74)),
+      Math.round((isIndoor ? (mobileOptimized ? 26 : 36) : mobileOptimized ? 18 : 25) * (1 - t * 0.74)),
     );
 
     for (let b = 0; b < branchesInRing; b += 1) {
       const seed = rIdx * 43 + b * 17 + (isIndoor ? 11 : 71);
-      const jitterA = (seededRand(seed) - 0.5) * (Math.PI * 1.4 / branchesInRing);
+      const jitterA = (seededRand(seed) - 0.5) * ((Math.PI * 1.4) / branchesInRing);
       const a = (b / branchesInRing) * Math.PI * 2 + rIdx * 0.52 + jitterA;
-      const radialStart = tierRadius * (0.34 + seededRand(seed + 1) * 0.28);
+      // Subtle organic whorl fullness variation (never sterile smooth geometric cone!)
+      const whorlRhythm = 0.92 + Math.sin(rIdx * 1.45 + b * 0.9) * 0.08;
+      const radialStart = tierRadius * (0.32 + seededRand(seed + 1) * 0.28) * whorlRhythm;
       const yOff = (seededRand(seed + 2) - 0.5) * (canopyHeight / ringCount) * 0.85;
 
       const x = Math.cos(a) * radialStart;
       const z = Math.sin(a) * radialStart;
-      // Organic drooping lower boughs -> gracefully ascending crown boughs
-      const droopPitch = THREE.MathUtils.lerp(0.32, -0.36, Math.pow(t, 0.82)) + (seededRand(seed + 3) - 0.5) * 0.16;
+      const droopPitch =
+        THREE.MathUtils.lerp(0.32, -0.36, Math.pow(t, 0.82)) + (seededRand(seed + 3) - 0.5) * 0.16;
       const roll = (seededRand(seed + 4) - 0.5) * 0.42;
 
-      // Length scales naturally so bottom boughs reach lushly out to baseRadius and top tapers delicately!
-      const lenScale = THREE.MathUtils.lerp(1.22, 0.30, Math.pow(t, 0.85)) * (0.86 + seededRand(seed + 5) * 0.30);
-      const widScale = THREE.MathUtils.lerp(1.16, 0.36, Math.pow(t, 0.85)) * (0.88 + seededRand(seed + 6) * 0.26);
+      const lenScale =
+        THREE.MathUtils.lerp(1.24, 0.30, Math.pow(t, 0.85)) *
+        whorlRhythm *
+        (0.86 + seededRand(seed + 5) * 0.30);
+      const widScale =
+        THREE.MathUtils.lerp(1.18, 0.36, Math.pow(t, 0.85)) *
+        (0.88 + seededRand(seed + 6) * 0.26);
 
-      // Rich organic foliage depth + warm candlelit sheen near the middle lights
       const shadeSeed = seededRand(seed + 7);
-      tmpCol.copy(cDeep).lerp(cMid, shadeSeed * 0.8 + t * 0.2);
+      tmpCol.copy(cDeep).lerp(cMid, shadeSeed * 0.78 + t * 0.22);
       if (isIndoor && shadeSeed > 0.62) {
         tmpCol.lerp(cWarmLit, 0.26);
       }
@@ -587,13 +748,17 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
     }
   }
 
-  // Delicate feathery apex crown shoots right below the golden Bethlehem star
-  for (let k = 0; k < 6; k += 1) {
-    const a = (k / 6) * Math.PI * 2;
+  // Dense feathery apex crown shoots right below the golden Bethlehem star
+  for (let k = 0; k < 7; k += 1) {
+    const a = (k / 7) * Math.PI * 2;
     boughSpecs.push({
-      pos: new THREE.Vector3(Math.cos(a) * 0.02, canopyBase + canopyHeight * 0.94, Math.sin(a) * 0.02),
+      pos: new THREE.Vector3(
+        Math.cos(a) * 0.02,
+        canopyBase + canopyHeight * 0.94,
+        Math.sin(a) * 0.02,
+      ),
       rot: new THREE.Euler(-0.92, a, 0, 'YXZ'),
-      scl: new THREE.Vector3(0.30, 0.85, 0.36),
+      scl: new THREE.Vector3(0.32, 0.85, 0.38),
       col: cMid.clone(),
     });
   }
@@ -614,14 +779,13 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
   boughMesh.receiveShadow = !isIndoor;
   group.add(boughMesh);
 
-  // 4. Refined Heirloom Glossy Metallic Ornaments (Burnished Gold, Deep Burgundy, Champagne Bronze, Warm Copper)
-  // Nestled visibly among the dark velvety pine boughs just like the reference photo!
+  // 4. Heirloom Glossy Metallic Ornaments (merged sphere + fluted gold crown cap + eyelet!)
   const ornamentCount = isIndoor ? (mobileOptimized ? 60 : 88) : 36;
-  const baubleGeo = new THREE.SphereGeometry(baseRadius * 0.056, 12, 10);
+  const baubleGeo = createHeirloomBaubleGeometry(baseRadius * 0.056);
   const baubleMat = new THREE.MeshPhysicalMaterial({
     color: '#ffffff',
     roughness: 0.12,
-    metalness: 0.80,
+    metalness: 0.8,
     clearcoat: 1.0,
     clearcoatRoughness: 0.06,
   });
@@ -631,14 +795,14 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
     new THREE.Color('#991628'), // Deep Venetian Burgundy
     new THREE.Color('#ebc97e'), // Champagne Gold
     new THREE.Color('#b52c22'), // Classic Heirloom Crimson
-    new THREE.Color('#cc813e'), // Warm Copper-Bronze
+    new THREE.Color('#1f6158'), // Midnight Emerald Teal
   ];
   for (let i = 0; i < ornamentCount; i += 1) {
     const t = 0.07 + (i / ornamentCount) * 0.84;
     const angle = i * 2.39996 + seededRand(i * 17.3) * 0.35;
     const y = canopyBase + t * canopyHeight * 0.94;
-    const rad = baseRadius * (1 - Math.pow(t, 0.90) * 0.88) * (0.90 + seededRand(i * 5.1) * 0.16);
-    const sz = THREE.MathUtils.lerp(1.22, 0.65, t) * (0.80 + seededRand(i * 9.7) * 0.42);
+    const rad = baseRadius * (1 - Math.pow(t, 0.9) * 0.88) * (0.9 + seededRand(i * 5.1) * 0.16);
+    const sz = THREE.MathUtils.lerp(1.22, 0.65, t) * (0.8 + seededRand(i * 9.7) * 0.42);
     dummy.position.set(Math.cos(angle) * rad, y, Math.sin(angle) * rad);
     dummy.rotation.set(0, angle, 0);
     dummy.scale.setScalar(sz);
@@ -650,22 +814,49 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
   if (baubleInst.instanceColor) baubleInst.instanceColor.needsUpdate = true;
   group.add(baubleInst);
 
-  // 5. Subtle Petite Crimson Silk Ribbon Bows (tastefully tucked among the lights — NOT huge cartoon bows!)
-  const bowCount = isIndoor ? 14 : 8;
-  const bowGeo = createDelicateRibbonBowGeometry(baseRadius * 0.85);
+  // 4b. Sculpted Natural 3D Spiral Pinecones nestled among mid/outer pine boughs
+  const pineconeCount = isIndoor ? (mobileOptimized ? 18 : 28) : 14;
+  const pineconeGeo = createSculptedPineconeGeometry(baseRadius * 0.048, baseRadius * 0.11);
+  const pineconeMat = new THREE.MeshStandardMaterial({
+    color: '#5b361f',
+    roughness: 0.84,
+    metalness: 0.04,
+  });
+  const pineconeInst = new THREE.InstancedMesh(pineconeGeo, pineconeMat, pineconeCount);
+  for (let i = 0; i < pineconeCount; i += 1) {
+    const t = 0.1 + (i / pineconeCount) * 0.72;
+    const angle = i * 2.39996 + 0.68;
+    const y = canopyBase + t * canopyHeight * 0.92;
+    const rad = baseRadius * (1 - Math.pow(t, 0.9) * 0.88) * 0.9;
+    dummy.position.set(Math.cos(angle) * rad, y, Math.sin(angle) * rad);
+    dummy.rotation.set(0.35 + seededRand(i * 7) * 0.3, angle, Math.PI * 0.85);
+    dummy.scale.setScalar(THREE.MathUtils.lerp(1.15, 0.72, t));
+    dummy.updateMatrix();
+    pineconeInst.setMatrixAt(i, dummy.matrix);
+  }
+  pineconeInst.instanceMatrix.needsUpdate = true;
+  group.add(pineconeInst);
+
+  // 5. Lush Sculpted Satin Silk Ribbon Bows
+  const bowCount = isIndoor ? 16 : 8;
+  const bowGeo = createSatinBowGeometry(baseRadius * 0.9);
   const bowMat = new THREE.MeshStandardMaterial({
     color: '#8f1426',
-    roughness: 0.56,
-    metalness: 0.12,
+    roughness: 0.46,
+    metalness: 0.14,
   });
   const bowInst = new THREE.InstancedMesh(bowGeo, bowMat, bowCount);
   for (let i = 0; i < bowCount; i += 1) {
     const t = 0.14 + (i / bowCount) * 0.72;
     const angle = i * 2.39996 + 1.15;
     const y = canopyBase + t * canopyHeight * 0.93;
-    const rad = baseRadius * (1 - Math.pow(t, 0.90) * 0.88) * 0.92;
+    const rad = baseRadius * (1 - Math.pow(t, 0.9) * 0.88) * 0.93;
     dummy.position.set(Math.cos(angle) * rad, y, Math.sin(angle) * rad);
-    dummy.rotation.set(0.10, Math.atan2(Math.cos(angle), Math.sin(angle)), (seededRand(i * 11) - 0.5) * 0.18);
+    dummy.rotation.set(
+      0.1,
+      Math.atan2(Math.cos(angle), Math.sin(angle)),
+      (seededRand(i * 11) - 0.5) * 0.18,
+    );
     dummy.scale.setScalar(THREE.MathUtils.lerp(1.05, 0.64, t));
     dummy.updateMatrix();
     bowInst.setMatrixAt(i, dummy.matrix);
@@ -673,16 +864,43 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
   bowInst.instanceMatrix.needsUpdate = true;
   group.add(bowInst);
 
-  // 6. SIGNATURE REFERENCE MAGIC: Dense Warm Golden-Amber Starburst Fairy Lights + Internal Honey-Gold Bokeh Glow!!
-  // Layer A: Soft warm amber ambient glow pools bathing the outer & mid pine boughs in honey-gold radiance!
+  // 5b. Delicate Draped Golden Pearl Bead Garland swooping in catenary swags
+  const swagLoops = isIndoor ? (mobileOptimized ? 120 : 180) : 76;
+  const beadGeo = new THREE.SphereGeometry(baseRadius * 0.014, 6, 5);
+  const beadMat = new THREE.MeshStandardMaterial({
+    color: '#e6c274',
+    roughness: 0.24,
+    metalness: 0.88,
+  });
+  const beadInst = new THREE.InstancedMesh(beadGeo, beadMat, swagLoops);
+  for (let i = 0; i < swagLoops; i += 1) {
+    const frac = i / (swagLoops - 1);
+    const t = 0.1 + frac * 0.78;
+    const angle = frac * Math.PI * 2 * (isIndoor ? 6.0 : 4.5);
+    const sag = Math.abs(Math.sin(angle * 2.5)) * 0.055 * canopyHeight * (1 - t * 0.55);
+    const rad = baseRadius * (1 - Math.pow(t, 0.9) * 0.89) * 0.995;
+    dummy.position.set(
+      Math.cos(angle) * rad,
+      canopyBase + t * canopyHeight * 0.94 - sag,
+      Math.sin(angle) * rad,
+    );
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1.0 + (i % 5 === 0 ? 0.35 : 0));
+    dummy.updateMatrix();
+    beadInst.setMatrixAt(i, dummy.matrix);
+  }
+  beadInst.instanceMatrix.needsUpdate = true;
+  group.add(beadInst);
+
+  // 6. Dense Warm Golden-Amber Starburst Fairy Lights + Internal Honey-Gold Bokeh Glow
   const glowCount = isIndoor ? (mobileOptimized ? 160 : 260) : 85;
   const glowPos = new Float32Array(glowCount * 3);
   const glowPhase = new Float32Array(glowCount);
   const glowSize = new Float32Array(glowCount);
   for (let i = 0; i < glowCount; i += 1) {
-    const t = 0.04 + seededRand(i * 13.7 + 3) * 0.90;
+    const t = 0.04 + seededRand(i * 13.7 + 3) * 0.9;
     const a = i * 2.39996 + seededRand(i * 4.1) * 0.6;
-    const r = baseRadius * (1 - Math.pow(t, 0.90) * 0.88) * (0.88 + seededRand(i * 7.9) * 0.24);
+    const r = baseRadius * (1 - Math.pow(t, 0.9) * 0.88) * (0.88 + seededRand(i * 7.9) * 0.24);
     glowPos[i * 3] = Math.cos(a) * r;
     glowPos[i * 3 + 1] = canopyBase + t * canopyHeight * 0.95;
     glowPos[i * 3 + 2] = Math.sin(a) * r;
@@ -733,7 +951,6 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
   });
   group.add(new THREE.Points(glowGeo, glowMat));
 
-  // Layer B: 620+ Incandescent Warm-Gold Cinema Starburst Micro-Lights placed along outer bough tips!
   const starLightCount = isIndoor ? (mobileOptimized ? 400 : 620) : mobileOptimized ? 140 : 230;
   const bulbPos = new Float32Array(starLightCount * 3);
   const bulbPhase = new Float32Array(starLightCount);
@@ -750,15 +967,13 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
       : i * 2.39996 + seededRand(i * 6.3) * 0.45;
     const sag = isRibbon ? Math.sin(a * 3.0) * 0.03 * canopyHeight * (1 - t * 0.5) : 0;
     const y = canopyBase + t * canopyHeight * 0.955 + sag + (seededRand(i * 8.1) - 0.5) * 0.05;
-    // Place right among the outer feathery pine needle tips so 90%+ sparkle richly in 360°!
-    const depthBias = isRibbon ? 1.00 + seededRand(i * 5.7) * 0.14 : 0.92 + seededRand(i * 5.7) * 0.21;
-    const r = baseRadius * (1 - Math.pow(t, 0.90) * 0.89) * depthBias;
+    const depthBias = isRibbon ? 1.0 + seededRand(i * 5.7) * 0.14 : 0.92 + seededRand(i * 5.7) * 0.21;
+    const r = baseRadius * (1 - Math.pow(t, 0.9) * 0.89) * depthBias;
 
     bulbPos[i * 3] = Math.cos(a) * r;
     bulbPos[i * 3 + 1] = y;
     bulbPos[i * 3 + 2] = Math.sin(a) * r;
     bulbPhase[i] = seededRand(i * 11.3) * Math.PI * 2;
-    // 26% hero 4-point cinema starburst jewels + 74% crisp warm honey-gold micro-LEDs!
     const isHeroStar = seededRand(i * 23.7) > 0.74;
     bulbSize[i] = isHeroStar
       ? (isIndoor ? 14.5 : 9.0) + seededRand(i * 4.9) * (isIndoor ? 8.5 : 4.5)
@@ -815,18 +1030,15 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
         float r = length(p);
         if (r > 0.5) discard;
 
-        // Incandescent warm honey filament core + rich amber-gold halo
         float core = exp(-r * r * 52.0);
         float halo = exp(-r * r * 10.5) * 0.58;
 
-        // Crisp 4-point cinema lens starburst diffraction flare (signature reference sparkle!)
         float starH = exp(-abs(p.y) * 26.0) * exp(-abs(p.x) * 3.8);
         float starV = exp(-abs(p.x) * 26.0) * exp(-abs(p.y) * 3.8);
         vec2 dp = vec2(p.x * 0.707 - p.y * 0.707, p.x * 0.707 + p.y * 0.707);
         float diag = (exp(-abs(dp.y) * 30.0) * exp(-abs(dp.x) * 6.5) + exp(-abs(dp.x) * 30.0) * exp(-abs(dp.y) * 6.5)) * 0.48;
         float flare = (starH + starV + diag) * (0.34 + vHero * 0.78);
 
-        // Rich golden-amber incandescent spectrum (never sterile blue-white!)
         vec3 colGold = mix(vec3(1.18, 0.68, 0.18), vec3(1.15, 0.84, 0.40), vWarmth);
         vec3 colCore = vec3(1.15, 0.93, 0.58);
         vec3 col = colGold * (halo + flare) + colCore * core * 1.1;
@@ -891,12 +1103,17 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
     dispose() {
       boughMap.dispose();
       boughNormal.dispose();
+      boughRoughness.dispose();
       boughGeo.dispose();
       boughMat.dispose();
       baubleGeo.dispose();
       baubleMat.dispose();
+      pineconeGeo.dispose();
+      pineconeMat.dispose();
       bowGeo.dispose();
       bowMat.dispose();
+      beadGeo.dispose();
+      beadMat.dispose();
       glowGeo.dispose();
       glowMat.dispose();
       bulbGeo.dispose();

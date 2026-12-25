@@ -59,6 +59,49 @@ export interface OrnamentManager {
   dispose: () => void;
 }
 
+/**
+ * Delicate gold filigree equatorial ornament band alpha/metal mask so blown-glass
+ * baubles have heirloom gilded trim details catching candlelight.
+ */
+function createFiligreeBandTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle gilded equatorial scroll band
+  ctx.strokeStyle = 'rgba(248, 224, 152, 0.9)';
+  ctx.fillStyle = 'rgba(248, 224, 152, 0.85)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(0, h * 0.44);
+  ctx.lineTo(w, h * 0.44);
+  ctx.moveTo(0, h * 0.56);
+  ctx.lineTo(w, h * 0.56);
+  ctx.stroke();
+
+  for (let x = 8; x < w; x += 24) {
+    ctx.beginPath();
+    ctx.arc(x, h * 0.5, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(x - 10, h * 0.44);
+    ctx.quadraticCurveTo(x, h * 0.34, x + 10, h * 0.44);
+    ctx.moveTo(x - 10, h * 0.56);
+    ctx.quadraticCurveTo(x, h * 0.66, x + 10, h * 0.56);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+
 export function createOrnamentManager(
   realm: SceneRealm,
   radiusScale = 1.0,
@@ -68,13 +111,36 @@ export function createOrnamentManager(
   group.name = `Ornaments_${realm}`;
 
   const ballRadius = 0.088 * radiusScale;
-  const ballGeo = new THREE.SphereGeometry(ballRadius, 20, 16);
-  const capGeo = new THREE.CylinderGeometry(ballRadius * 0.32, ballRadius * 0.38, ballRadius * 0.36, 12);
-  const hookGeo = new THREE.TorusGeometry(ballRadius * 0.24, ballRadius * 0.06, 8, 14);
+  const ballGeo = new THREE.SphereGeometry(ballRadius, 22, 18);
+
+  // Alternating heirloom blown-glass teardrop / finial silhouette!
+  const finialPts = [
+    new THREE.Vector2(0, -ballRadius * 1.48),
+    new THREE.Vector2(ballRadius * 0.14, -ballRadius * 1.18),
+    new THREE.Vector2(ballRadius * 0.62, -ballRadius * 0.58),
+    new THREE.Vector2(ballRadius * 0.96, -ballRadius * 0.06),
+    new THREE.Vector2(ballRadius * 0.88, ballRadius * 0.44),
+    new THREE.Vector2(ballRadius * 0.48, ballRadius * 0.86),
+    new THREE.Vector2(ballRadius * 0.24, ballRadius * 1.0),
+  ];
+  const finialGeo = new THREE.LatheGeometry(finialPts, 20);
+
+  // Scalloped Victorian brass crown cap + slender wire hook
+  const capPts = [
+    new THREE.Vector2(ballRadius * 0.4, -ballRadius * 0.18),
+    new THREE.Vector2(ballRadius * 0.36, 0),
+    new THREE.Vector2(ballRadius * 0.3, ballRadius * 0.14),
+    new THREE.Vector2(ballRadius * 0.16, ballRadius * 0.18),
+    new THREE.Vector2(0, ballRadius * 0.18),
+  ];
+  const capGeo = new THREE.LatheGeometry(capPts, 14);
+  const hookGeo = new THREE.TorusGeometry(ballRadius * 0.22, ballRadius * 0.048, 8, 14);
+  const filigreeTex = createFiligreeBandTexture();
+
   const brassMat = new THREE.MeshStandardMaterial({
-    color: '#d9b574',
-    roughness: 0.26,
-    metalness: 0.88,
+    color: '#e0bc74',
+    roughness: 0.24,
+    metalness: 0.9,
   });
 
   const activeOrnaments: ActiveOrnament[] = [];
@@ -175,7 +241,6 @@ export function createOrnamentManager(
   return {
     group,
     addOrnament(localPosition, colorId, userPlaced, withBurst = false) {
-      // Prevent excessive clutter if user places tons of wishes
       const userItems = activeOrnaments.filter((o) => o.userPlaced);
       if (userPlaced && userItems.length >= 24) {
         const oldest = userItems[0];
@@ -187,31 +252,33 @@ export function createOrnamentManager(
         }
       }
 
+      const chimeIndex = nextChimeIndex++;
+      const useFinial = chimeIndex % 3 === 1;
       const style = ORNAMENT_STYLES[colorId];
       const mat = new THREE.MeshPhysicalMaterial({
         color: style.color,
+        map: filigreeTex,
         emissive: style.emissive,
-        emissiveIntensity: 0.35,
-        roughness: 0.14,
-        metalness: 0.36,
+        emissiveIntensity: 0.36,
+        roughness: 0.13,
+        metalness: 0.42,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
+        clearcoatRoughness: 0.06,
       });
 
       const root = new THREE.Group();
       root.position.copy(localPosition);
 
-      const ball = new THREE.Mesh(ballGeo, mat);
-      ball.position.y = -ballRadius * 1.1;
+      const ball = new THREE.Mesh(useFinial ? finialGeo : ballGeo, mat);
+      ball.position.y = -ballRadius * (useFinial ? 1.12 : 1.08);
       ball.castShadow = true;
       ball.layers.enable(1);
-      const chimeIndex = nextChimeIndex++;
       ball.userData = { pickType: 'ornament', realm, chimeIndex };
 
       const cap = new THREE.Mesh(capGeo, brassMat);
-      cap.position.y = -ballRadius * 0.12;
+      cap.position.y = -ballRadius * 0.14;
       const hook = new THREE.Mesh(hookGeo, brassMat);
-      hook.position.y = ballRadius * 0.08;
+      hook.position.y = ballRadius * 0.1;
 
       root.add(ball, cap, hook);
       group.add(root);
@@ -281,7 +348,6 @@ export function createOrnamentManager(
       for (const item of activeOrnaments) {
         if (item.age < 1) {
           item.age = Math.min(1, item.age + safeDt * 3.1);
-          // Springy elastic pop-in curve
           const t = item.age;
           const elastic = 1 + Math.sin(t * Math.PI * 2.2) * Math.exp(-t * 4.2) * 0.42;
           const s = THREE.MathUtils.smoothstep(t, 0, 0.25) * elastic;
@@ -290,17 +356,14 @@ export function createOrnamentManager(
           item.root.scale.setScalar(1);
         }
 
-        // Gentle hanging pendulum sway
         item.swayEnergy = Math.max(0.04, item.swayEnergy * Math.exp(-safeDt * 1.4));
         item.root.rotation.z = Math.sin(elapsed * 2.6 + item.swayPhase) * item.swayEnergy * 0.38;
         item.root.rotation.x = Math.cos(elapsed * 2.1 + item.swayPhase) * item.swayEnergy * 0.24;
 
-        // Luminous glow ripple on tap/place
         item.pulse *= Math.exp(-safeDt * 2.6);
-        item.material.emissiveIntensity = 0.35 + item.pulse * 2.1;
+        item.material.emissiveIntensity = 0.36 + item.pulse * 2.1;
       }
 
-      // Update pooled golden stardust sparks
       let anySpark = false;
       for (let i = 0; i < MAX_SPARKS; i += 1) {
         const p = sparkPool[i];
@@ -341,8 +404,10 @@ export function createOrnamentManager(
         item.material.dispose();
       }
       ballGeo.dispose();
+      finialGeo.dispose();
       capGeo.dispose();
       hookGeo.dispose();
+      filigreeTex.dispose();
       brassMat.dispose();
       sparkGeo.dispose();
       sparkMat.dispose();

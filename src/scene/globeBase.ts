@@ -7,40 +7,95 @@ export interface GlobeBase {
   dispose: () => void;
 }
 
-function createWalnutTexture(): THREE.CanvasTexture {
+function createWalnutMaps(): {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+} {
+  const w = 512;
+  const h = 256;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d')!;
 
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#2a1811');
-  grad.addColorStop(0.45, '#3b2217');
-  grad.addColorStop(0.85, '#24140e');
-  grad.addColorStop(1, '#1b0f0a');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 256);
+  const rCanvas = document.createElement('canvas');
+  rCanvas.width = w;
+  rCanvas.height = h;
+  const rctx = rCanvas.getContext('2d')!;
 
-  // Fine organic wood grain streaks
-  for (let i = 0; i < 90; i += 1) {
-    const y = (i / 90) * 256;
-    ctx.strokeStyle = i % 2 === 0 ? 'rgba(18, 8, 4, 0.24)' : 'rgba(96, 58, 36, 0.16)';
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, '#2a1811');
+  grad.addColorStop(0.45, '#3f2418');
+  grad.addColorStop(0.85, '#24140e');
+  grad.addColorStop(1, '#1a0e0a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  rctx.fillStyle = 'rgb(104,104,104)';
+  rctx.fillRect(0, 0, w, h);
+
+  // Fine organic smoked-walnut wood grain streaks
+  for (let i = 0; i < 110; i += 1) {
+    const y = (i / 110) * h;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(18, 8, 4, 0.28)' : 'rgba(104, 62, 38, 0.18)';
     ctx.lineWidth = 1 + (i % 3);
     ctx.beginPath();
     ctx.moveTo(0, y);
-    for (let x = 0; x <= 512; x += 32) {
-      const wave = Math.sin(x * 0.025 + i * 0.7) * 3.5;
+    for (let x = 0; x <= w; x += 24) {
+      const wave = Math.sin(x * 0.025 + i * 0.7) * 3.5 + Math.cos(x * 0.06 + i * 1.3) * 1.2;
       ctx.lineTo(x, y + wave);
     }
     ctx.stroke();
+
+    rctx.strokeStyle = i % 2 === 0 ? 'rgb(138,138,138)' : 'rgb(88,88,88)';
+    rctx.lineWidth = 1.4;
+    rctx.stroke();
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.repeat.set(2, 1);
-  return tex;
+  // Derive Sobel tangent normalMap from luminance
+  const src = ctx.getImageData(0, 0, w, h).data;
+  const nCanvas = document.createElement('canvas');
+  nCanvas.width = w;
+  nCanvas.height = h;
+  const nctx = nCanvas.getContext('2d')!;
+  const nImg = nctx.createImageData(w, h);
+  const lum = (x: number, y: number) => {
+    const cx = (x + w) % w;
+    const cy = Math.max(0, Math.min(h - 1, y));
+    return src[(cy * w + cx) * 4] / 255;
+  };
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const dx = (lum(x + 1, y) - lum(x - 1, y)) * 2.2;
+      const dy = (lum(x, y + 1) - lum(x, y - 1)) * 2.2;
+      const inv = 1 / Math.hypot(-dx, -dy, 1);
+      const idx = (y * w + x) * 4;
+      nImg.data[idx] = Math.round((-dx * inv * 0.5 + 0.5) * 255);
+      nImg.data[idx + 1] = Math.round((-dy * inv * 0.5 + 0.5) * 255);
+      nImg.data[idx + 2] = Math.round((inv * 0.5 + 0.5) * 255);
+      nImg.data[idx + 3] = 255;
+    }
+  }
+  nctx.putImageData(nImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.repeat.set(2, 1);
+
+  const normalMap = new THREE.CanvasTexture(nCanvas);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.ClampToEdgeWrapping;
+  normalMap.repeat.set(2, 1);
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.repeat.set(2, 1);
+
+  return { map, normalMap, roughnessMap };
 }
 
 function drawBrassPlaque(canvas: HTMLCanvasElement, headline: string, subtitle: string): void {
@@ -48,7 +103,6 @@ function drawBrassPlaque(canvas: HTMLCanvasElement, headline: string, subtitle: 
   const w = canvas.width;
   const h = canvas.height;
 
-  // Brushed antique brass background
   const grad = ctx.createLinearGradient(0, 0, w, h);
   grad.addColorStop(0, '#9c7942');
   grad.addColorStop(0.28, '#dfbe7e');
@@ -58,7 +112,6 @@ function drawBrassPlaque(canvas: HTMLCanvasElement, headline: string, subtitle: 
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle horizontal brushed sheen lines
   ctx.strokeStyle = 'rgba(255, 245, 220, 0.09)';
   ctx.lineWidth = 1;
   for (let y = 4; y < h; y += 5) {
@@ -68,7 +121,6 @@ function drawBrassPlaque(canvas: HTMLCanvasElement, headline: string, subtitle: 
     ctx.stroke();
   }
 
-  // Fine engraved double border & corner rivets
   ctx.strokeStyle = '#3d2810';
   ctx.lineWidth = 4;
   ctx.strokeRect(18, 16, w - 36, h - 32);
@@ -116,27 +168,64 @@ function drawBrassPlaque(canvas: HTMLCanvasElement, headline: string, subtitle: 
   ctx.fillText(subtitle, w / 2, h * 0.72);
 }
 
+/**
+ * Pierced Victorian scrollwork butterfly music-box key handle (ExtrudeGeometry).
+ */
+function createVictorianKeyBowGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -0.055);
+  shape.bezierCurveTo(0.06, -0.055, 0.14, -0.18, 0.11, -0.26);
+  shape.bezierCurveTo(0.08, -0.34, -0.08, -0.34, -0.11, -0.24);
+  shape.bezierCurveTo(-0.13, -0.16, -0.06, -0.08, -0.04, -0.02);
+  shape.lineTo(-0.04, 0.02);
+  shape.bezierCurveTo(-0.06, 0.08, -0.13, 0.16, -0.11, 0.24);
+  shape.bezierCurveTo(-0.08, 0.34, 0.08, 0.34, 0.11, 0.26);
+  shape.bezierCurveTo(0.14, 0.18, 0.06, 0.055, 0, 0.055);
+  shape.closePath();
+
+  // Pierced ornamental teardrop cutouts inside each wing
+  for (const s of [-1, 1]) {
+    const hole = new THREE.Path();
+    hole.absellipse(0.0, s * 0.20, 0.048, 0.072, 0, Math.PI * 2, false, 0);
+    shape.holes.push(hole);
+  }
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.042,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.01,
+    bevelSegments: 2,
+    curveSegments: 16,
+  });
+  geo.center();
+  return geo;
+}
+
 export function createGlobeBase(initialHeadline: string, initialSubtitle: string): GlobeBase {
   const group = new THREE.Group();
   group.name = 'GlobeBase';
 
-  const woodTex = createWalnutTexture();
+  const woodMaps = createWalnutMaps();
   const woodMat = new THREE.MeshStandardMaterial({
-    map: woodTex,
-    roughness: 0.42,
+    map: woodMaps.map,
+    normalMap: woodMaps.normalMap,
+    normalScale: new THREE.Vector2(0.42, 0.42),
+    roughnessMap: woodMaps.roughnessMap,
+    roughness: 0.9,
     metalness: 0.08,
   });
 
   const brassMat = new THREE.MeshStandardMaterial({
-    color: '#d6b273',
-    roughness: 0.24,
-    metalness: 0.9,
+    color: '#d9b574',
+    roughness: 0.22,
+    metalness: 0.92,
   });
 
   const darkBrassMat = new THREE.MeshStandardMaterial({
     color: '#8f6e3a',
-    roughness: 0.34,
-    metalness: 0.85,
+    roughness: 0.32,
+    metalness: 0.86,
   });
 
   // 1. Turned Smoked-Walnut Pedestal Profile (from tabletop y = -1.62 up to glass collar y = 0.0)
@@ -161,24 +250,39 @@ export function createGlobeBase(initialHeadline: string, initialSubtitle: string
   pedestal.receiveShadow = true;
   group.add(pedestal);
 
-  // 2. Brushed Antique-Brass Trim Collars (Upper Bezel & Lower Skirt)
-  const upperRingGeo = new THREE.TorusGeometry(2.35, 0.068, 20, 72);
-  const upperRing = new THREE.Mesh(upperRingGeo, brassMat);
+  // 2. Brushed Antique-Brass Trim Collars + Decorative Brass Beading
+  const upperRing = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.068, 20, 72), brassMat);
   upperRing.rotation.x = Math.PI / 2;
   upperRing.position.y = -0.06;
   group.add(upperRing);
 
-  const midBeadGeo = new THREE.TorusGeometry(2.18, 0.032, 14, 72);
-  const midBead = new THREE.Mesh(midBeadGeo, darkBrassMat);
+  const midBead = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.032, 14, 72), darkBrassMat);
   midBead.rotation.x = Math.PI / 2;
   midBead.position.y = -0.34;
   group.add(midBead);
 
-  const lowerRingGeo = new THREE.TorusGeometry(2.52, 0.052, 16, 72);
-  const lowerRing = new THREE.Mesh(lowerRingGeo, brassMat);
+  const lowerRing = new THREE.Mesh(new THREE.TorusGeometry(2.52, 0.052, 16, 72), brassMat);
   lowerRing.rotation.x = Math.PI / 2;
   lowerRing.position.y = -1.36;
   group.add(lowerRing);
+
+  // Delicate instanced brass pearl beading along upper & lower molding rings
+  const beadGeo = new THREE.SphereGeometry(0.022, 6, 5);
+  const beadCount = 96;
+  const beadInst = new THREE.InstancedMesh(beadGeo, brassMat, beadCount);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < beadCount; i += 1) {
+    const isUpper = i < 48;
+    const idx = isUpper ? i : i - 48;
+    const a = (idx / 48) * Math.PI * 2;
+    const r = isUpper ? 2.26 : 2.57;
+    const y = isUpper ? -0.22 : -1.43;
+    dummy.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+    dummy.updateMatrix();
+    beadInst.setMatrixAt(i, dummy.matrix);
+  }
+  beadInst.instanceMatrix.needsUpdate = true;
+  group.add(beadInst);
 
   // 3. Curved Front Engraved Brass Dedication Plaque
   const plaqueCanvas = document.createElement('canvas');
@@ -190,7 +294,7 @@ export function createGlobeBase(initialHeadline: string, initialSubtitle: string
   plaqueTex.colorSpace = THREE.SRGBColorSpace;
   plaqueTex.anisotropy = 4;
 
-  const plaqueArc = 0.68; // radians
+  const plaqueArc = 0.68;
   const plaqueGeo = new THREE.CylinderGeometry(
     2.175,
     2.175,
@@ -210,35 +314,46 @@ export function createGlobeBase(initialHeadline: string, initialSubtitle: string
   plaque.position.y = -0.78;
   group.add(plaque);
 
-  // 4. Mechanical Brass Wind-Up Music Box Key on the right flank (+X)
+  // 4. Sculpted Pierced Victorian Scrollwork Brass Wind-Up Key on right flank (+X)
   const keyPivot = new THREE.Group();
   keyPivot.position.set(2.16, -0.82, 0.12);
   keyPivot.rotation.y = -0.08;
 
-  // Brass escutcheon collar mounted on pedestal side
-  const escutcheon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.08, 24), darkBrassMat);
-  escutcheon.rotation.z = Math.PI / 2;
+  const escutcheon = new THREE.Mesh(
+    new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.06, -0.04),
+        new THREE.Vector2(0.19, -0.04),
+        new THREE.Vector2(0.21, 0.0),
+        new THREE.Vector2(0.16, 0.04),
+        new THREE.Vector2(0.09, 0.06),
+        new THREE.Vector2(0.06, 0.06),
+      ],
+      24,
+    ),
+    darkBrassMat,
+  );
+  escutcheon.rotation.z = -Math.PI / 2;
   keyPivot.add(escutcheon);
 
-  // Rotating key shaft + Victorian bow handle
   const keySpinner = new THREE.Group();
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.42, 16), brassMat);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.42, 16), brassMat);
   shaft.rotation.z = Math.PI / 2;
   shaft.position.x = 0.21;
   keySpinner.add(shaft);
 
-  const bowLeft = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.036, 12, 24), brassMat);
-  bowLeft.position.set(0.46, 0.11, 0);
-  bowLeft.rotation.y = Math.PI / 2;
-  keySpinner.add(bowLeft);
+  const keyCollar = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.015, 8, 18), darkBrassMat);
+  keyCollar.rotation.y = Math.PI / 2;
+  keyCollar.position.x = 0.38;
+  keySpinner.add(keyCollar);
 
-  const bowRight = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.036, 12, 24), brassMat);
-  bowRight.position.set(0.46, -0.11, 0);
-  bowRight.rotation.y = Math.PI / 2;
-  keySpinner.add(bowRight);
+  const keyBow = new THREE.Mesh(createVictorianKeyBowGeometry(), brassMat);
+  keyBow.position.set(0.45, 0, 0);
+  keyBow.rotation.y = Math.PI / 2;
+  keySpinner.add(keyBow);
 
-  const keyHub = new THREE.Mesh(new THREE.SphereGeometry(0.072, 16, 12), brassMat);
-  keyHub.position.set(0.42, 0, 0);
+  const keyHub = new THREE.Mesh(new THREE.SphereGeometry(0.066, 16, 12), brassMat);
+  keyHub.position.set(0.43, 0, 0);
   keySpinner.add(keyHub);
 
   keyPivot.add(keySpinner);
@@ -263,7 +378,9 @@ export function createGlobeBase(initialHeadline: string, initialSubtitle: string
           obj.geometry.dispose();
         }
       });
-      woodTex.dispose();
+      woodMaps.map.dispose();
+      woodMaps.normalMap.dispose();
+      woodMaps.roughnessMap.dispose();
       woodMat.dispose();
       brassMat.dispose();
       darkBrassMat.dispose();

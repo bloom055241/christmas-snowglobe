@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { createBotanicalPineBoughMaps, createVolumetricPineBoughGeometry } from './christmasTree';
+import {
+  createBeveledBoxGeometry,
+  createGiftWrapTexture,
+  createHollyLeafGeometry,
+  createMeltedCandleGeometry,
+  createSatinBowGeometry,
+  createSculptedPineconeGeometry,
+} from './craftGeometry';
 
 export interface OutdoorStage {
   group: THREE.Group;
@@ -252,26 +260,39 @@ function createBrassLanternVisual(
 ): { group: THREE.Group; flame: THREE.Mesh } {
   const group = new THREE.Group();
 
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.12, 8), darkIronMat);
-  foot.position.y = 0.06;
-  const trimBot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.045, 8), brassMat);
-  trimBot.position.y = 0.14;
-  group.add(foot, trimBot);
+  // Turned Victorian stepped cast-iron & brass base
+  const basePts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.32, 0),
+    new THREE.Vector2(0.3, 0.055),
+    new THREE.Vector2(0.25, 0.095),
+    new THREE.Vector2(0.27, 0.135),
+    new THREE.Vector2(0.22, 0.17),
+    new THREE.Vector2(0, 0.17),
+  ];
+  const baseMesh = new THREE.Mesh(new THREE.LatheGeometry(basePts, 10), darkIronMat);
+  const trimBot = new THREE.Mesh(new THREE.TorusGeometry(0.255, 0.02, 8, 12), brassMat);
+  trimBot.rotation.x = Math.PI / 2;
+  trimBot.position.y = 0.135;
+  group.add(baseMesh, trimBot);
 
+  // 4 chamfered brass corner bars with scrolled top finials
   for (let i = 0; i < 4; i += 1) {
     const a = (i * Math.PI) / 2 + Math.PI / 4;
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.54, 8), brassMat);
-    pillar.position.set(Math.cos(a) * 0.2, 0.42, Math.sin(a) * 0.2);
-    group.add(pillar);
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.02, 0.56, 8), brassMat);
+    pillar.position.set(Math.cos(a) * 0.205, 0.43, Math.sin(a) * 0.205);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.028, 7, 6), brassMat);
+    finial.position.set(Math.cos(a) * 0.205, 0.72, Math.sin(a) * 0.205);
+    group.add(pillar, finial);
   }
 
   const glass = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.185, 0.175, 0.48, 12, 1, true),
+    new THREE.CylinderGeometry(0.185, 0.175, 0.48, 16, 1, true),
     new THREE.MeshPhysicalMaterial({
       color: '#fff4da',
       transparent: true,
       opacity: 0.24,
-      roughness: 0.06,
+      roughness: 0.05,
       clearcoat: 1.0,
       side: THREE.DoubleSide,
       depthWrite: false,
@@ -279,20 +300,40 @@ function createBrassLanternVisual(
   );
   glass.position.y = 0.42;
 
+  // Melted wax pillar candle + dark braided wick
   const candle = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.072, 0.076, 0.26, 12),
-    new THREE.MeshStandardMaterial({ color: '#f3ead9', roughness: 0.62 }),
+    createMeltedCandleGeometry(0.074, 0.26, 14),
+    new THREE.MeshStandardMaterial({ color: '#f3ead9', roughness: 0.56 }),
   );
-  candle.position.y = 0.28;
+  candle.position.y = 0.16;
+  const wick = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.006, 0.006, 0.032, 5),
+    darkIronMat,
+  );
+  wick.position.y = 0.415;
 
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.14, 10), flameMat);
   flame.position.y = 0.48;
 
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.29, 0.22, 8), darkIronMat);
-  cap.position.y = 0.78;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 8, 16), brassMat);
-  ring.position.y = 0.94;
-  group.add(glass, candle, flame, cap, ring);
+  // Domed Victorian chimney cap + perforated brass crown
+  const capPts = [
+    new THREE.Vector2(0.31, 0),
+    new THREE.Vector2(0.28, 0.04),
+    new THREE.Vector2(0.22, 0.12),
+    new THREE.Vector2(0.12, 0.19),
+    new THREE.Vector2(0.095, 0.25),
+    new THREE.Vector2(0.12, 0.28),
+    new THREE.Vector2(0.04, 0.31),
+    new THREE.Vector2(0, 0.31),
+  ];
+  const cap = new THREE.Mesh(new THREE.LatheGeometry(capPts, 10), darkIronMat);
+  cap.position.y = 0.68;
+  const crownRim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.016, 8, 12), brassMat);
+  crownRim.rotation.x = Math.PI / 2;
+  crownRim.position.y = 0.72;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.015, 8, 16), brassMat);
+  ring.position.y = 1.04;
+  group.add(glass, candle, wick, flame, cap, crownRim, ring);
 
   return { group, flame };
 }
@@ -304,69 +345,122 @@ function createValleyLampPost(
   glowMat: THREE.Material,
 ): THREE.Group {
   const g = new THREE.Group();
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.19, 0.52, 8), darkIronMat);
-  base.position.y = 0.26;
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.072, 2.45, 8), darkIronMat);
-  pole.position.y = 1.72;
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.024, 6, 12), brassMat);
+  // Turned fluted Victorian cast-iron column
+  const colPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.22, 0),
+    new THREE.Vector2(0.19, 0.14),
+    new THREE.Vector2(0.13, 0.42),
+    new THREE.Vector2(0.15, 0.54),
+    new THREE.Vector2(0.075, 0.72),
+    new THREE.Vector2(0.056, 2.52),
+    new THREE.Vector2(0.088, 2.68),
+    new THREE.Vector2(0.048, 2.84),
+    new THREE.Vector2(0, 2.86),
+  ];
+  const column = new THREE.Mesh(new THREE.LatheGeometry(colPts, 10), darkIronMat);
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.022, 6, 12), brassMat);
   collar.rotation.x = Math.PI / 2;
   collar.position.y = 2.86;
-  const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.14, 0.36, 6), glowMat);
+  // Classic horizontal ladder-rest crossbar
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.56, 6), darkIronMat);
+  bar.rotation.z = Math.PI / 2;
+  bar.position.y = 2.68;
+  for (const sx of [-0.28, 0.28]) {
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), brassMat);
+    tip.position.set(sx, 2.68, 0);
+    g.add(tip);
+  }
+  const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.135, 0.36, 6), glowMat);
   cage.position.y = 3.08;
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.20, 6), darkIronMat);
+  // Thin vertical corner brass mullions framing the 6-pane glass lantern
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2;
+    const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.01, 0.38, 5), darkIronMat);
+    rib.position.set(Math.cos(a) * 0.172, 3.08, Math.sin(a) * 0.172);
+    rib.rotation.z = Math.cos(a) * 0.17;
+    rib.rotation.x = -Math.sin(a) * 0.17;
+    g.add(rib);
+  }
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.20, 6), darkIronMat);
   cap.position.y = 3.36;
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.042, 7, 6), brassMat);
+  finial.position.y = 3.49;
   const snowCap = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.14, 6), snowMat);
   snowCap.position.y = 3.41;
-  g.add(base, pole, collar, cage, cap, snowCap);
+  g.add(column, collar, bar, cage, cap, finial, snowCap);
   return g;
 }
 
-function createDecorGift(w: number, h: number, d: number, wrapColor: string, ribbonColor: string): THREE.Group {
+function createDecorGift(
+  w: number,
+  h: number,
+  d: number,
+  wrapColor: string,
+  ribbonColor: string,
+  pattern: 'tartan' | 'damask' | 'stripe' | 'dot' = 'tartan',
+): THREE.Group {
   const g = new THREE.Group();
-  const wrapMat = new THREE.MeshStandardMaterial({ color: wrapColor, roughness: 0.56, metalness: 0.06 });
-  const ribMat = new THREE.MeshStandardMaterial({ color: ribbonColor, roughness: 0.28, metalness: 0.78 });
+  const wrapTex = createGiftWrapTexture(wrapColor, ribbonColor, pattern);
+  const wrapMat = new THREE.MeshStandardMaterial({
+    map: wrapTex.map,
+    roughnessMap: wrapTex.roughnessMap,
+    roughness: 0.9,
+    metalness: 0.14,
+  });
+  const ribMat = new THREE.MeshStandardMaterial({ color: ribbonColor, roughness: 0.24, metalness: 0.8 });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wrapMat);
-  body.position.y = h * 0.5;
+  const bevel = Math.min(w, h, d) * 0.045;
+  const body = new THREE.Mesh(createBeveledBoxGeometry(w, h * 0.86, d, bevel, 2), wrapMat);
+  body.position.y = h * 0.43;
   body.castShadow = true;
   body.receiveShadow = true;
 
-  const lid = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, h * 0.2, d + 0.03), wrapMat);
-  lid.position.y = h * 0.92;
+  const lid = new THREE.Mesh(createBeveledBoxGeometry(w * 1.06, h * 0.22, d * 1.06, bevel, 2), wrapMat);
+  lid.position.y = h * 0.9;
 
-  const r1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.16, h + 0.02, d + 0.04), ribMat);
+  const ribW = Math.min(w, d) * 0.16;
+  const r1 = new THREE.Mesh(createBeveledBoxGeometry(ribW, h + 0.02, d * 1.08, 0.008, 1), ribMat);
   r1.position.y = h * 0.51;
-  const r2 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, h + 0.02, d * 0.16), ribMat);
+  const r2 = new THREE.Mesh(createBeveledBoxGeometry(w * 1.08, h + 0.02, ribW, 0.008, 1), ribMat);
   r2.position.y = h * 0.51;
 
-  for (const side of [-1, 1]) {
-    const loop = new THREE.Mesh(new THREE.TorusGeometry(w * 0.15, w * 0.042, 8, 12), ribMat);
-    loop.position.set(side * w * 0.14, h + 0.08, 0);
-    loop.rotation.y = side * 0.35;
-    loop.rotation.z = side * -0.25;
-    g.add(loop);
-  }
-  g.add(body, lid, r1, r2);
+  const bow = new THREE.Mesh(createSatinBowGeometry(Math.min(w, d) * 2.15), ribMat);
+  bow.position.set(0, h + 0.04, 0);
+  bow.rotation.x = -Math.PI * 0.42;
+  g.add(body, lid, r1, r2, bow);
   return g;
 }
 
-function createDistantValleyChalet(woodMat: THREE.Material, snowMat: THREE.Material, glowMat: THREE.Material): THREE.Group {
+function createDistantValleyChalet(
+  woodMat: THREE.Material,
+  snowMat: THREE.Material,
+  glowMat: THREE.Material,
+  trimMat: THREE.Material,
+): THREE.Group {
   const c = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.66, 0.86), woodMat);
-  body.position.y = 0.33;
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.92, 0.56, 4), snowMat);
+  const body = new THREE.Mesh(createBeveledBoxGeometry(1.16, 0.68, 0.88, 0.025, 1), woodMat);
+  body.position.y = 0.34;
+  // Overhanging snow-draped alpine eaves
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.04, 0.62, 4), snowMat);
   roof.rotation.y = Math.PI / 4;
-  roof.position.y = 0.92;
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.16), woodMat);
-  chimney.position.set(0.26, 1.05, -0.1);
-  for (const wx of [-0.30, 0.30]) {
-    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.20), glowMat);
-    win.position.set(wx, 0.38, 0.436);
-    c.add(win);
+  roof.position.y = 0.94;
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.44, 0.16), woodMat);
+  chimney.position.set(0.28, 1.06, -0.1);
+  const chimneySnow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.2), snowMat);
+  chimneySnow.position.set(0.28, 1.3, -0.1);
+  for (const wx of [-0.32, 0.32]) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.03), trimMat);
+    frame.position.set(wx, 0.38, 0.44);
+    const win = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.19), glowMat);
+    win.position.set(wx, 0.38, 0.458);
+    c.add(frame, win);
   }
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.38, 0.03), trimMat);
+  doorFrame.position.set(0, 0.22, 0.44);
   const door = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.32), glowMat);
-  door.position.set(0, 0.22, 0.436);
-  c.add(body, roof, chimney, door);
+  door.position.set(0, 0.22, 0.458);
+  c.add(body, roof, chimney, chimneySnow, doorFrame, door);
   return c;
 }
 
@@ -523,7 +617,7 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     [10.8, -15.6, 0.75, -0.2],
   ];
   for (const [cx, cz, sc, ry] of valleyChalets) {
-    const ch = createDistantValleyChalet(chaletWoodMat, peakSnowMat, chaletGlowMat);
+    const ch = createDistantValleyChalet(chaletWoodMat, peakSnowMat, chaletGlowMat, darkIronMat);
     ch.position.set(cx, snowY(cx, cz) - 0.06, cz);
     ch.scale.setScalar(sc);
     ch.rotation.y = ry;
@@ -539,28 +633,94 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     visualGroup.add(post);
   }
 
-  // 3. Lush Sculpted Evergreen Pine, Holly, Pinecone & Golden Fairy-Light Pedestal Wreath
-  const pineMat = new THREE.MeshStandardMaterial({ color: '#133d2e', roughness: 0.82 });
-  const berryMat = new THREE.MeshStandardMaterial({ color: '#b51c33', roughness: 0.26, metalness: 0.14 });
-  const coneMat = new THREE.MeshStandardMaterial({ color: '#5c3822', roughness: 0.86 });
+  // 3. Lush Sculpted Botanical Evergreen Pine, Holly, Spiral Pinecone & Satin Bow Pedestal Wreath!
+  const wreathMaps = createBotanicalPineBoughMaps(0.35, false);
+  const wreathBoughGeo = createVolumetricPineBoughGeometry(0.36, 0.44);
+  const wreathBoughMat = new THREE.MeshStandardMaterial({
+    map: wreathMaps.map,
+    normalMap: wreathMaps.normalMap,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughnessMap: wreathMaps.roughnessMap,
+    vertexColors: true,
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.8,
+  });
+  const berryMat = new THREE.MeshStandardMaterial({ color: '#b51c33', roughness: 0.24, metalness: 0.16 });
+  const coneMat = new THREE.MeshStandardMaterial({ color: '#5c3822', roughness: 0.84 });
+  const hollyMat = new THREE.MeshStandardMaterial({ color: '#14442f', roughness: 0.34, metalness: 0.06 });
+  const bowRedMat = new THREE.MeshStandardMaterial({ color: '#9c1c30', roughness: 0.42, metalness: 0.16 });
   const flameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe098').multiplyScalar(1.9) });
   const fairyBulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffda86').multiplyScalar(1.8) });
 
-  const sprigCount = 56;
-  const sprigGeo = new THREE.ConeGeometry(0.14, 0.46, 6);
-  const sprigMesh = new THREE.InstancedMesh(sprigGeo, pineMat, sprigCount);
+  const sprigCount = isMobile ? 36 : 48;
+  const sprigMesh = new THREE.InstancedMesh(wreathBoughGeo, wreathBoughMat, sprigCount);
   const dummy = new THREE.Object3D();
+  const wTint = new THREE.Color();
   for (let i = 0; i < sprigCount; i += 1) {
     const a = (i / sprigCount) * Math.PI * 2;
-    const rad = 2.74 + (i % 2) * 0.12;
-    dummy.position.set(Math.cos(a) * rad, baseY + 0.08 + (i % 3) * 0.026, Math.sin(a) * rad);
-    dummy.rotation.set(Math.PI / 2 - 0.22, -a + (i % 2 === 0 ? 0.55 : -0.55), 0);
-    dummy.scale.set(1.16, 1.0, 0.72);
+    const rad = 2.66 + (i % 2) * 0.09;
+    dummy.position.set(Math.cos(a) * rad, baseY + 0.07 + (i % 3) * 0.024, Math.sin(a) * rad);
+    dummy.rotation.set(
+      0.08 + (i % 2) * 0.14,
+      Math.atan2(Math.cos(a), Math.sin(a)) + (i % 2 === 0 ? 0.85 : -0.85),
+      (i % 3 - 1) * 0.22,
+      'YXZ',
+    );
+    dummy.scale.set(1.0 + (i % 2) * 0.14, 0.88, 1.05);
     dummy.updateMatrix();
     sprigMesh.setMatrixAt(i, dummy.matrix);
+    wTint.set(i % 3 === 0 ? '#a4c4b2' : '#c4dcd0');
+    sprigMesh.setColorAt(i, wTint);
   }
   sprigMesh.instanceMatrix.needsUpdate = true;
+  if (sprigMesh.instanceColor) sprigMesh.instanceColor.needsUpdate = true;
   visualGroup.add(sprigMesh);
+
+  // Instanced curved 3D serrated holly leaves + spiral pinecones around the wreath
+  const hollyGeo = createHollyLeafGeometry(0.95);
+  const hollyCount = 32;
+  const hollyInst = new THREE.InstancedMesh(hollyGeo, hollyMat, hollyCount);
+  for (let i = 0; i < hollyCount; i += 1) {
+    const a = (i / hollyCount) * Math.PI * 2 + 0.06;
+    const r = 2.84 + (i % 2) * 0.07;
+    dummy.position.set(Math.cos(a) * r, baseY + 0.12 + (i % 2) * 0.03, Math.sin(a) * r);
+    dummy.rotation.set(-1.18, -a + (i % 2 === 0 ? 0.5 : -0.5), 0.25, 'YXZ');
+    dummy.scale.setScalar(0.9 + (i % 3) * 0.14);
+    dummy.updateMatrix();
+    hollyInst.setMatrixAt(i, dummy.matrix);
+  }
+  hollyInst.instanceMatrix.needsUpdate = true;
+  visualGroup.add(hollyInst);
+
+  const pineconeGeo = createSculptedPineconeGeometry(0.085, 0.19);
+  const coneCount = 8;
+  const coneInst = new THREE.InstancedMesh(pineconeGeo, coneMat, coneCount);
+  for (let i = 0; i < coneCount; i += 1) {
+    const a = (i / coneCount) * Math.PI * 2 + 0.22;
+    const r = 2.89;
+    dummy.position.set(Math.cos(a) * r, baseY + 0.09, Math.sin(a) * r);
+    dummy.rotation.set(1.25, a, 0.4);
+    dummy.scale.setScalar(0.95 + (i % 2) * 0.2);
+    dummy.updateMatrix();
+    coneInst.setMatrixAt(i, dummy.matrix);
+  }
+  coneInst.instanceMatrix.needsUpdate = true;
+  visualGroup.add(coneInst);
+
+  // Petite crimson satin bows around the wreath rim
+  const wreathBowGeo = createSatinBowGeometry(1.1);
+  const wBowInst = new THREE.InstancedMesh(wreathBowGeo, bowRedMat, 4);
+  for (let i = 0; i < 4; i += 1) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    dummy.position.set(Math.cos(a) * 2.94, baseY + 0.17, Math.sin(a) * 2.94);
+    dummy.rotation.set(-0.28, -a + Math.PI / 2, 0);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    wBowInst.setMatrixAt(i, dummy.matrix);
+  }
+  wBowInst.instanceMatrix.needsUpdate = true;
+  visualGroup.add(wBowInst);
 
   for (let i = 0; i < 28; i += 1) {
     const a = (i / 28) * Math.PI * 2;
@@ -570,21 +730,15 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
         const berry = new THREE.Mesh(new THREE.SphereGeometry(0.036, 7, 6), berryMat);
         berry.position.set(
           Math.cos(a + b * 0.035) * (r + (b % 2) * 0.045),
-          baseY + 0.15 + (b === 1 ? 0.03 : 0),
+          baseY + 0.16 + (b === 1 ? 0.03 : 0),
           Math.sin(a + b * 0.035) * (r + (b % 2) * 0.045),
         );
         visualGroup.add(berry);
       }
     } else {
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.038, 7, 7), fairyBulbMat);
-      bulb.position.set(Math.cos(a) * (r + 0.04), baseY + 0.17, Math.sin(a) * (r + 0.04));
+      bulb.position.set(Math.cos(a) * (r + 0.04), baseY + 0.18, Math.sin(a) * (r + 0.04));
       visualGroup.add(bulb);
-    }
-    if (i % 4 === 1) {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.16, 7), coneMat);
-      cone.position.set(Math.cos(a + 0.08) * (r + 0.1), baseY + 0.10, Math.sin(a + 0.08) * (r + 0.1));
-      cone.rotation.set(1.2, a, 0.4);
-      visualGroup.add(cone);
     }
   }
 
@@ -622,12 +776,14 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
   ];
   for (const [cx, cz, cr, ch, mat] of candleSpecs) {
     const cy = snowY(cx, cz);
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(cr, cr * 1.04, ch, 14), mat);
-    body.position.set(cx, cy + ch * 0.5, cz);
+    const body = new THREE.Mesh(createMeltedCandleGeometry(cr, ch, 16), mat);
+    body.position.set(cx, cy, cz);
+    const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.035, 5), darkIronMat);
+    wick.position.set(cx, cy + ch * 0.94, cz);
     const fl = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.11, 8), flameMat);
-    fl.position.set(cx, cy + ch + 0.06, cz);
+    fl.position.set(cx, cy + ch + 0.04, cz);
     lanternFlames.push(fl);
-    visualGroup.add(body, fl);
+    visualGroup.add(body, wick, fl);
   }
 
   const glassRedMat = new THREE.MeshPhysicalMaterial({ color: '#b81f38', roughness: 0.1, metalness: 0.68, clearcoat: 1 });
@@ -639,34 +795,40 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
   ] as Array<[number, number, number, THREE.Material]>) {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(br, 16, 14), mat);
     ball.position.set(bx, snowY(bx, bz) + br * 0.82, bz);
-    visualGroup.add(ball);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(br * 0.28, br * 0.34, br * 0.28, 10), brassMat);
+    cap.position.set(bx, snowY(bx, bz) + br * 1.78, bz);
+    visualGroup.add(ball, cap);
   }
 
-  const outerGifts: Array<[number, number, [number, number, number], number, string, string]> = [
-    [-3.48, 0.18, [0.76, 0.60, 0.72], 0.35, '#922034', '#e0bc74'],
-    [-2.86, -0.62, [0.64, 0.74, 0.62], -0.25, '#194538', '#e5c686'],
-    [3.38, -0.35, [0.70, 0.56, 0.68], -0.4, '#214066', '#dfb872'],
-    [3.88, 0.42, [0.56, 0.48, 0.56], 0.22, '#e2d7c3', '#9e2436'],
+  const outerGifts: Array<[number, number, [number, number, number], number, string, string, 'tartan' | 'damask' | 'stripe' | 'dot']> = [
+    [-3.48, 0.18, [0.76, 0.60, 0.72], 0.35, '#922034', '#e0bc74', 'tartan'],
+    [-2.86, -0.62, [0.64, 0.74, 0.62], -0.25, '#194538', '#e5c686', 'damask'],
+    [3.38, -0.35, [0.70, 0.56, 0.68], -0.4, '#214066', '#dfb872', 'stripe'],
+    [3.88, 0.42, [0.56, 0.48, 0.56], 0.22, '#e2d7c3', '#9e2436', 'dot'],
   ];
-  for (const [gx, gz, sz, rot, wc, rc] of outerGifts) {
-    const gift = createDecorGift(sz[0], sz[1], sz[2], wc, rc);
+  for (const [gx, gz, sz, rot, wc, rc, pat] of outerGifts) {
+    const gift = createDecorGift(sz[0], sz[1], sz[2], wc, rc, pat);
     gift.position.set(gx, snowY(gx, gz), gz);
     gift.rotation.y = rot;
     visualGroup.add(gift);
   }
 
-  // 5. Realistic Botanical Snow-Flocked 3D Volumetric Pine Forest Ring (ZERO shiny traffic cones!)
-  // Uses the same high-resolution 512x512 individual-needle snowy fir bough texture on 3D cross-arched
-  // bough sprays — ALL 14 forest pines batched into 1 single InstancedMesh draw call!
-  const { map: forestBoughMap, normalMap: forestBoughNormal } = createBotanicalPineBoughMaps(0.92);
-  const forestBoughGeo = createVolumetricPineBoughGeometry(0.95, 1.22);
+  // 5. Realistic Botanical Snow-Flocked 5-Spray 3D Volumetric Pine Forest Ring
+  const {
+    map: forestBoughMap,
+    normalMap: forestBoughNormal,
+    roughnessMap: forestBoughRoughness,
+  } = createBotanicalPineBoughMaps(0.92, !isMobile);
+  const forestBoughGeo = createVolumetricPineBoughGeometry(0.95, 1.24);
   const forestBoughMat = new THREE.MeshStandardMaterial({
     map: forestBoughMap,
     normalMap: forestBoughNormal,
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: forestBoughRoughness,
+    vertexColors: true,
     alphaTest: 0.36,
     side: THREE.DoubleSide,
-    roughness: 0.86,
+    roughness: 0.84,
     metalness: 0.02,
   });
   const trunkMat = new THREE.MeshStandardMaterial({ color: '#241610', roughness: 0.94 });
@@ -701,9 +863,9 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     const treeH = sc * 2.15;
     const baseR = sc * 0.56;
 
-    // Furrowed trunk + slim evergreen inner shadow core (completely cloaked in feathery snow-flocked boughs!)
+    // Flared furrowed trunk + slim evergreen inner shadow core
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.055 * sc, 0.105 * sc, 0.58 * sc, 7),
+      new THREE.CylinderGeometry(0.055 * sc, 0.135 * sc, 0.58 * sc, 9),
       trunkMat,
     );
     trunk.position.set(tx, ty + 0.29 * sc, tz);
@@ -888,8 +1050,17 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
       snowNormal.dispose();
       forestBoughMap.dispose();
       forestBoughNormal.dispose();
+      forestBoughRoughness.dispose();
       forestBoughGeo.dispose();
       forestBoughMat.dispose();
+      wreathMaps.map.dispose();
+      wreathMaps.normalMap.dispose();
+      wreathMaps.roughnessMap.dispose();
+      wreathBoughGeo.dispose();
+      wreathBoughMat.dispose();
+      hollyGeo.dispose();
+      pineconeGeo.dispose();
+      wreathBowGeo.dispose();
       group.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
           obj.geometry.dispose();

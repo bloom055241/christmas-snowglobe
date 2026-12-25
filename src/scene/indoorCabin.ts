@@ -1,5 +1,18 @@
 import * as THREE from 'three';
-import { createChristmasTree, type ChristmasTreeController } from './christmasTree';
+import {
+  createBotanicalPineBoughMaps,
+  createChristmasTree,
+  createVolumetricPineBoughGeometry,
+  type ChristmasTreeController,
+} from './christmasTree';
+import {
+  createBeveledBoxGeometry,
+  createMeltedCandleGeometry,
+  createPuffedCushionGeometry,
+  createSatinBowGeometry,
+  createSculptedPineconeGeometry,
+  createTurnedLegGeometry,
+} from './craftGeometry';
 import { createGiftBoxCollection, type GiftBoxCollection } from './giftBoxes';
 import { createOrnamentManager, type OrnamentManager } from './ornaments';
 import {
@@ -107,21 +120,50 @@ function createWorldTiledBox(w: number, h: number, d: number, tileSize = 1.25): 
 
 function createStocking(fabricMat: THREE.Material): THREE.Group {
   const s = new THREE.Group();
-  const cuffMat = new THREE.MeshStandardMaterial({ color: '#f4ecde', roughness: 0.94 });
-  const goldTrim = new THREE.MeshStandardMaterial({ color: '#dfb872', roughness: 0.28, metalness: 0.82 });
+  const cuffMat = new THREE.MeshStandardMaterial({ color: '#f5eee0', roughness: 0.94 });
+  const patchMat = new THREE.MeshStandardMaterial({ color: '#efe5d3', roughness: 0.88 });
+  const goldTrim = new THREE.MeshStandardMaterial({ color: '#dfb872', roughness: 0.26, metalness: 0.84 });
 
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.125, 0.125, 16), cuffMat);
-  cuff.position.y = -0.055;
-  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.015, 8, 18), goldTrim);
+  // Brass hanging loop hooking onto mantel nail
+  const hangLoop = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 14), goldTrim);
+  hangLoop.position.set(-0.08, 0.035, 0);
+  const hookStud = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), goldTrim);
+  hookStud.position.set(-0.08, 0.068, 0.005);
+
+  // Ribbed fold-over plush fleece cuff (LatheGeometry!)
+  const cuffPts = [
+    new THREE.Vector2(0.095, -0.13),
+    new THREE.Vector2(0.135, -0.12),
+    new THREE.Vector2(0.142, -0.06),
+    new THREE.Vector2(0.134, -0.01),
+    new THREE.Vector2(0.105, 0.004),
+    new THREE.Vector2(0, 0.004),
+  ];
+  const cuff = new THREE.Mesh(new THREE.LatheGeometry(cuffPts, 18), cuffMat);
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.132, 0.014, 8, 20), goldTrim);
   trim.rotation.x = Math.PI / 2;
-  trim.position.y = -0.118;
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.102, 0.11, 0.38, 16), fabricMat);
-  leg.position.y = -0.29;
-  const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.102, 0.16, 8, 14), fabricMat);
-  foot.position.set(0.085, -0.49, 0.02);
-  foot.rotation.z = Math.PI / 2 - 0.18;
+  trim.position.y = -0.122;
 
-  s.add(cuff, trim, leg, foot);
+  // Plush tapered leg, rounded heel patch & contrasting toe patch
+  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.104, 0.114, 0.37, 18), fabricMat);
+  leg.position.y = -0.295;
+  const heel = new THREE.Mesh(new THREE.SphereGeometry(0.106, 14, 10), patchMat);
+  heel.position.set(-0.025, -0.47, 0.0);
+  const foot = new THREE.Mesh(new THREE.CapsuleGeometry(0.104, 0.165, 8, 14), fabricMat);
+  foot.position.set(0.088, -0.49, 0.02);
+  foot.rotation.z = Math.PI / 2 - 0.16;
+  const toe = new THREE.Mesh(new THREE.SphereGeometry(0.102, 14, 10), patchMat);
+  toe.scale.set(0.75, 0.96, 0.96);
+  toe.position.set(0.188, -0.505, 0.022);
+
+  // Cute dangling fleece pom-pom tassel
+  const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.09, 5), goldTrim);
+  cord.position.set(0.11, -0.16, 0.095);
+  cord.rotation.z = -0.24;
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), cuffMat);
+  pom.position.set(0.124, -0.205, 0.098);
+
+  s.add(hangLoop, hookStud, cuff, trim, leg, heel, foot, toe, cord, pom);
   return s;
 }
 
@@ -129,111 +171,240 @@ function createWingbackArmchair(oakMat: THREE.Material, velvetMat: THREE.Materia
   const g = new THREE.Group();
   const throwMat = new THREE.MeshStandardMaterial({ color: '#efe5d2', roughness: 0.94 });
   const pillowMat = new THREE.MeshStandardMaterial({ color: '#942336', roughness: 0.84 });
+  const studMat = new THREE.MeshStandardMaterial({ color: '#d8b46b', roughness: 0.25, metalness: 0.88 });
 
+  // Turned Victorian mahogany legs
+  const legGeo = createTurnedLegGeometry(0.044, 0.038, 0.028, 0.34, 12);
   for (const [lx, lz] of [
     [-0.44, -0.42],
     [0.44, -0.42],
     [-0.44, 0.42],
     [0.44, 0.42],
   ]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.032, 0.34, 10), oakMat);
-    leg.position.set(lx, 0.17, lz);
+    const leg = new THREE.Mesh(legGeo, oakMat);
+    leg.position.set(lx, 0, lz);
     g.add(leg);
   }
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.24, 1.02), velvetMat);
+  const base = new THREE.Mesh(createBeveledBoxGeometry(1.06, 0.25, 1.02, 0.035, 2), velvetMat);
   base.position.set(0, 0.42, 0);
-  const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 0.9), velvetMat);
-  cushion.position.set(0, 0.58, 0.04);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(1.04, 1.08, 0.22), velvetMat);
+  // Plush puffed velvet seat cushion
+  const cushion = new THREE.Mesh(createPuffedCushionGeometry(0.92, 0.17, 0.9, 0.24, 10), velvetMat);
+  cushion.position.set(0, 0.59, 0.04);
+  const back = new THREE.Mesh(createPuffedCushionGeometry(1.04, 1.08, 0.23, 0.16, 10), velvetMat);
   back.position.set(0, 1.04, -0.42);
   back.rotation.x = -0.1;
 
+  // Classic diamond button tufts on the high wingback backrest
+  for (const [tx, ty] of [
+    [-0.22, 1.24],
+    [0.22, 1.24],
+    [0.0, 1.02],
+    [-0.22, 0.84],
+    [0.22, 0.84],
+  ]) {
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(0.02, 7, 6), studMat);
+    btn.position.set(tx, ty, -0.295 - (ty - 1.04) * 0.1);
+    g.add(btn);
+  }
+
   for (const sx of [-0.48, 0.48]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.94), velvetMat);
+    const arm = new THREE.Mesh(createBeveledBoxGeometry(0.18, 0.42, 0.94, 0.03, 2), velvetMat);
     arm.position.set(sx, 0.72, -0.01);
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.94, 12), velvetMat);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.94, 14), velvetMat);
     roll.rotation.x = Math.PI / 2;
     roll.position.set(sx, 0.92, -0.01);
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.6, 0.4), velvetMat);
-    wing.position.set(sx, 1.24, -0.24);
+    // Brass nailhead trim studs along front rolled arm face
+    for (let k = 0; k < 5; k += 1) {
+      const a = (k / 4) * Math.PI - Math.PI * 0.5;
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.013, 6, 5), studMat);
+      stud.position.set(sx + Math.sin(a) * 0.082, 0.92 + Math.cos(a) * 0.082, 0.466);
+      g.add(stud);
+    }
+    // Sculpted curved wingback ear
+    const earShape = new THREE.Shape();
+    earShape.moveTo(0, 0);
+    earShape.quadraticCurveTo(0.32, 0.02, 0.38, 0.24);
+    earShape.quadraticCurveTo(0.4, 0.54, 0.24, 0.62);
+    earShape.lineTo(0, 0.62);
+    earShape.closePath();
+    const earGeo = new THREE.ExtrudeGeometry(earShape, {
+      depth: 0.11,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 2,
+    });
+    const wing = new THREE.Mesh(earGeo, velvetMat);
+    wing.rotation.y = Math.PI / 2;
+    wing.position.set(sx - 0.055, 0.94, -0.34);
     g.add(arm, roll, wing);
   }
 
-  const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.14), pillowMat);
-  pillow.position.set(-0.14, 0.84, -0.18);
-  pillow.rotation.set(-0.24, 0.22, 0.08);
+  // Softly puffed pinched crimson throw pillow (rotated so puff bulges forward/back cleanly!)
+  const pillowGeo = createPuffedCushionGeometry(0.46, 0.16, 0.4, 0.42, 10);
+  pillowGeo.rotateX(Math.PI / 2);
+  const pillow = new THREE.Mesh(pillowGeo, pillowMat);
+  pillow.position.set(-0.12, 0.85, -0.18);
+  pillow.rotation.set(-0.28, 0.22, 0.08);
 
-  const throwTop = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.56), throwMat);
-  throwTop.position.set(0.49, 1.01, 0.04);
-  const throwDrape = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 0.54), throwMat);
-  throwDrape.position.set(0.58, 0.74, 0.04);
+  // Smoothly curved draped cream knit throw blanket hugging the rolled armrest + tassel fringe!
+  const drapeCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.36, 0.94, 0.02),
+    new THREE.Vector3(0.48, 1.045, 0.02),
+    new THREE.Vector3(0.585, 0.96, 0.02),
+    new THREE.Vector3(0.605, 0.72, 0.02),
+    new THREE.Vector3(0.625, 0.48, 0.02),
+  ]);
+  const drapeShape = new THREE.Shape();
+  drapeShape.moveTo(-0.25, -0.022);
+  drapeShape.lineTo(0.25, -0.022);
+  drapeShape.lineTo(0.25, 0.022);
+  drapeShape.lineTo(-0.25, 0.022);
+  drapeShape.closePath();
+  const throwGeo = new THREE.ExtrudeGeometry(drapeShape, {
+    extrudePath: drapeCurve,
+    steps: 18,
+    bevelEnabled: false,
+  });
+  const throwBlanket = new THREE.Mesh(throwGeo, throwMat);
+  for (let f = -3; f <= 3; f += 1) {
+    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.075, 5), throwMat);
+    tassel.position.set(0.626, 0.44, 0.02 + f * 0.068);
+    g.add(tassel);
+  }
 
+  // Matching turned-leg puffed ottoman footstool
   const stool = new THREE.Group();
   stool.position.set(0.08, 0, 0.98);
-  const stoolPad = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.18, 0.48), velvetMat);
+  const stoolPad = new THREE.Mesh(createPuffedCushionGeometry(0.64, 0.19, 0.48, 0.24, 9), velvetMat);
   stoolPad.position.y = 0.32;
   stool.add(stoolPad);
+  const stoolLegGeo = createTurnedLegGeometry(0.032, 0.028, 0.02, 0.24, 10);
   for (const [fx, fz] of [
     [-0.24, -0.18],
     [0.24, -0.18],
     [-0.24, 0.18],
     [0.24, 0.18],
   ]) {
-    const fLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.024, 0.24, 8), oakMat);
-    fLeg.position.set(fx, 0.12, fz);
+    const fLeg = new THREE.Mesh(stoolLegGeo, oakMat);
+    fLeg.position.set(fx, 0, fz);
     stool.add(fLeg);
   }
 
-  g.add(base, cushion, back, pillow, throwTop, throwDrape, stool);
+  g.add(base, cushion, back, pillow, throwBlanket, stool);
   return g;
 }
 
 function createChesterfieldSofa(oakMat: THREE.Material, velvetMat: THREE.Material): THREE.Group {
   const g = new THREE.Group();
-  const cushionMat = velvetMat;
   const pillowGold = new THREE.MeshStandardMaterial({ color: '#dcb874', roughness: 0.78, metalness: 0.08 });
   const pillowGreen = new THREE.MeshStandardMaterial({ color: '#1b4a3c', roughness: 0.84 });
+  const brassStudMat = new THREE.MeshStandardMaterial({ color: '#d8b46b', roughness: 0.25, metalness: 0.88 });
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.34, 1.05), velvetMat);
+  const base = new THREE.Mesh(createBeveledBoxGeometry(2.55, 0.34, 1.05, 0.04, 2), velvetMat);
   base.position.set(0, 0.36, 0);
-  const back = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.86, 0.26), velvetMat);
+  const back = new THREE.Mesh(createPuffedCushionGeometry(2.55, 0.86, 0.28, 0.14, 10), velvetMat);
   back.position.set(0, 0.92, -0.4);
   g.add(base, back);
 
+  // Classic Chesterfield diamond button tufting grid on backrest
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = -4; col <= 4; col += 1) {
+      const bx = col * 0.24 + (row === 1 ? 0.12 : 0);
+      if (Math.abs(bx) > 1.02) continue;
+      const by = 0.82 + row * 0.24;
+      const btn = new THREE.Mesh(new THREE.SphereGeometry(0.02, 6, 5), brassStudMat);
+      btn.position.set(bx, by, -0.25);
+      g.add(btn);
+    }
+  }
+
   for (const sx of [-1.18, 1.18]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 1.02), velvetMat);
+    const arm = new THREE.Mesh(createBeveledBoxGeometry(0.24, 0.56, 1.02, 0.035, 2), velvetMat);
     arm.position.set(sx, 0.72, 0);
-    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.02, 12), velvetMat);
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 1.02, 16), velvetMat);
     roll.rotation.x = Math.PI / 2;
     roll.position.set(sx, 0.98, 0);
+    // Brass nailhead trim ring on the front face of each rolled arm
+    for (let k = 0; k < 6; k += 1) {
+      const a = (k / 5) * Math.PI - Math.PI * 0.5;
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 5), brassStudMat);
+      stud.position.set(sx + Math.sin(a) * 0.108, 0.98 + Math.cos(a) * 0.108, 0.515);
+      g.add(stud);
+    }
     g.add(arm, roll);
   }
+  // 3 plump puffed velvet seat cushions
   for (const cx of [-0.72, 0, 0.72]) {
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.78), cushionMat);
+    const seat = new THREE.Mesh(createPuffedCushionGeometry(0.69, 0.19, 0.79, 0.24, 9), velvetMat);
     seat.position.set(cx, 0.61, 0.08);
     g.add(seat);
   }
+  const sofaLegGeo = createTurnedLegGeometry(0.052, 0.045, 0.036, 0.22, 12);
   for (const [lx, lz] of [
     [-1.12, -0.42],
     [1.12, -0.42],
     [-1.12, 0.42],
     [1.12, 0.42],
   ]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.036, 0.2, 8), oakMat);
-    leg.position.set(lx, 0.1, lz);
+    const leg = new THREE.Mesh(sofaLegGeo, oakMat);
+    leg.position.set(lx, 0, lz);
     g.add(leg);
   }
 
-  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.14), pillowGold);
-  p1.position.set(-0.78, 0.88, -0.16);
-  p1.rotation.set(-0.2, 0.26, 0.1);
-  const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.4, 0.14), pillowGreen);
-  p2.position.set(0.74, 0.88, -0.15);
-  p2.rotation.set(-0.22, -0.24, -0.08);
+  const p1Geo = createPuffedCushionGeometry(0.44, 0.15, 0.4, 0.42, 10);
+  p1Geo.rotateX(Math.PI / 2);
+  const p1 = new THREE.Mesh(p1Geo, pillowGold);
+  p1.position.set(-0.78, 0.87, -0.16);
+  p1.rotation.set(-0.26, 0.26, 0.1);
+  const p2Geo = createPuffedCushionGeometry(0.46, 0.15, 0.42, 0.42, 10);
+  p2Geo.rotateX(Math.PI / 2);
+  const p2 = new THREE.Mesh(p2Geo, pillowGreen);
+  p2.position.set(0.74, 0.87, -0.15);
+  p2.rotation.set(-0.26, -0.24, -0.08);
   g.add(p1, p2);
 
   return g;
+}
+
+function createSheetMusicTexture(): THREE.CanvasTexture {
+  const w = 192;
+  const h = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#f7f1e3';
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#d8ceb6';
+  ctx.fillRect(w / 2 - 1, 0, 2, h);
+
+  ctx.strokeStyle = '#3a2a1e';
+  ctx.lineWidth = 0.9;
+  for (const pageX of [10, w / 2 + 8]) {
+    for (let s = 0; s < 4; s += 1) {
+      const sy = 18 + s * 26;
+      for (let l = 0; l < 5; l += 1) {
+        ctx.beginPath();
+        ctx.moveTo(pageX, sy + l * 3.2);
+        ctx.lineTo(pageX + 76, sy + l * 3.2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#251910';
+      for (let n = 0; n < 7; n += 1) {
+        const nx = pageX + 8 + n * 9.5;
+        const ny = sy + ((n * 3 + s * 2) % 5) * 3.2;
+        ctx.beginPath();
+        ctx.ellipse(nx, ny, 2.2, 1.6, -0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(nx + 1.8, ny - 8, 0.8, 8);
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 function createUprightPiano(brassMat: THREE.Material): {
@@ -242,52 +413,98 @@ function createUprightPiano(brassMat: THREE.Material): {
   hitMesh: THREE.Mesh;
 } {
   const group = new THREE.Group();
-  const mahogMat = new THREE.MeshStandardMaterial({ color: '#381911', roughness: 0.34, metalness: 0.12 });
-  const ivoryMat = new THREE.MeshStandardMaterial({ color: '#f5efe2', roughness: 0.35 });
-  const ebonyMat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.3 });
+  const mahogMat = new THREE.MeshStandardMaterial({ color: '#381911', roughness: 0.28, metalness: 0.14 });
+  const ivoryMat = new THREE.MeshStandardMaterial({ color: '#f5efe2', roughness: 0.32 });
+  const ebonyMat = new THREE.MeshStandardMaterial({ color: '#141416', roughness: 0.28 });
+  const sheetTex = createSheetMusicTexture();
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.48, 0.62), mahogMat);
+  const body = new THREE.Mesh(createBeveledBoxGeometry(1.78, 1.48, 0.62, 0.025, 2), mahogMat);
   body.position.set(0, 0.74, -0.14);
-  const topCap = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.08, 0.7), mahogMat);
+  const topCap = new THREE.Mesh(createBeveledBoxGeometry(1.88, 0.09, 0.72, 0.022, 2), mahogMat);
   topCap.position.set(0, 1.52, -0.12);
-  const keyBed = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.12, 0.42), mahogMat);
+  const keyBed = new THREE.Mesh(createBeveledBoxGeometry(1.76, 0.12, 0.44, 0.018, 2), mahogMat);
   keyBed.position.set(0, 0.78, 0.28);
 
-  const keysMesh = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.055, 0.24), ivoryMat);
+  // Curved Victorian side-cheek legs & decorative brass molding recessed front panels
+  const cheekShape = new THREE.Shape();
+  cheekShape.moveTo(0, 0);
+  cheekShape.lineTo(0.28, 0);
+  cheekShape.lineTo(0.26, 0.74);
+  cheekShape.quadraticCurveTo(0.2, 0.86, 0.08, 0.9);
+  cheekShape.lineTo(0, 0.9);
+  cheekShape.closePath();
+  const cheekGeo = new THREE.ExtrudeGeometry(cheekShape, {
+    depth: 0.07,
+    bevelEnabled: true,
+    bevelThickness: 0.012,
+    bevelSize: 0.01,
+    bevelSegments: 2,
+  });
+  for (const sx of [-0.84, 0.84]) {
+    const cheek = new THREE.Mesh(cheekGeo, mahogMat);
+    cheek.rotation.y = Math.PI / 2;
+    cheek.position.set(sx - 0.035, 0.0, 0.44);
+    group.add(cheek);
+  }
+  for (const px of [-0.52, 0, 0.52]) {
+    const frame = new THREE.Mesh(createBeveledBoxGeometry(0.42, 0.42, 0.03, 0.008, 1), brassMat);
+    frame.position.set(px, 1.18, 0.17);
+    const panel = new THREE.Mesh(createBeveledBoxGeometry(0.38, 0.38, 0.036, 0.008, 1), mahogMat);
+    panel.position.set(px, 1.18, 0.17);
+    group.add(frame, panel);
+  }
+
+  const keysMesh = new THREE.Mesh(createBeveledBoxGeometry(1.56, 0.055, 0.24, 0.006, 1), ivoryMat);
   keysMesh.position.set(0, 0.86, 0.32);
 
-  // Ebony black key accents
   for (let i = -7; i <= 7; i += 1) {
     if (i % 7 === 0 || i % 7 === 3) continue;
-    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.04, 0.14), ebonyMat);
+    const bk = new THREE.Mesh(createBeveledBoxGeometry(0.042, 0.042, 0.14, 0.004, 1), ebonyMat);
     bk.position.set(i * 0.095, 0.895, 0.27);
     group.add(bk);
   }
 
-  // Open sheet music stand + brass pedals
-  const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.32, 0.02), ivoryMat);
-  sheet.position.set(0, 1.18, 0.19);
+  // Printed sheet music on slanted rack + brass candle sconces
+  const sheet = new THREE.Mesh(
+    new THREE.BoxGeometry(0.58, 0.36, 0.018),
+    new THREE.MeshStandardMaterial({ map: sheetTex, roughness: 0.72 }),
+  );
+  sheet.position.set(0, 1.18, 0.205);
   sheet.rotation.x = -0.18;
-  for (const px of [-0.12, 0.0, 0.12]) {
-    const pedal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.14), brassMat);
-    pedal.position.set(px, 0.06, 0.22);
-    group.add(pedal);
+
+  for (const sx of [-0.62, 0.62]) {
+    const sconceArm = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.16, 6), brassMat);
+    sconceArm.rotation.x = Math.PI / 2;
+    sconceArm.position.set(sx, 1.18, 0.25);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.025, 0.025, 10), brassMat);
+    cup.position.set(sx, 1.18, 0.32);
+    group.add(sconceArm, cup);
   }
 
-  // Matching velvet piano bench
+  // Brass pedal lyre
+  for (const px of [-0.12, 0.0, 0.12]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.64, 6), brassMat);
+    rod.position.set(px, 0.38, 0.18);
+    const pedal = new THREE.Mesh(createBeveledBoxGeometry(0.048, 0.026, 0.15, 0.004, 1), brassMat);
+    pedal.position.set(px, 0.06, 0.22);
+    group.add(rod, pedal);
+  }
+
+  // Tufted turned-leg velvet piano bench
   const benchSeat = new THREE.Mesh(
-    new THREE.BoxGeometry(0.96, 0.12, 0.42),
+    createPuffedCushionGeometry(0.96, 0.12, 0.42, 0.22, 8),
     new THREE.MeshStandardMaterial({ color: '#7a1c2b', roughness: 0.82 }),
   );
   benchSeat.position.set(0, 0.56, 0.92);
+  const bLegGeo = createTurnedLegGeometry(0.034, 0.03, 0.022, 0.52, 10);
   for (const [bx, bz] of [
     [-0.4, 0.76],
     [0.4, 0.76],
     [-0.4, 1.08],
     [0.4, 1.08],
   ]) {
-    const bLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.52, 8), mahogMat);
-    bLeg.position.set(bx, 0.26, bz);
+    const bLeg = new THREE.Mesh(bLegGeo, mahogMat);
+    bLeg.position.set(bx, 0, bz);
     group.add(bLeg);
   }
 
@@ -311,44 +528,86 @@ function createVintageGramophone(oakMat: THREE.Material, brassMat: THREE.Materia
 } {
   const group = new THREE.Group();
 
-  // Turned-leg cabinet stand
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.88, 0.72), oakMat);
-  cab.position.y = 0.44;
-  const cabTop = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.06, 0.8), oakMat);
-  cabTop.position.y = 0.91;
-  group.add(cab, cabTop);
+  // Turned-foot beveled oak cabinet stand with molding collar
+  const cab = new THREE.Mesh(createBeveledBoxGeometry(0.86, 0.78, 0.72, 0.024, 2), oakMat);
+  cab.position.y = 0.5;
+  const cabTop = new THREE.Mesh(createBeveledBoxGeometry(0.96, 0.065, 0.82, 0.018, 2), oakMat);
+  cabTop.position.y = 0.915;
+  const cabLegGeo = createTurnedLegGeometry(0.042, 0.036, 0.026, 0.14, 10);
+  for (const [fx, fz] of [
+    [-0.36, -0.28],
+    [0.36, -0.28],
+    [-0.36, 0.28],
+    [0.36, 0.28],
+  ]) {
+    const foot = new THREE.Mesh(cabLegGeo, oakMat);
+    foot.position.set(fx, 0, fz);
+    group.add(foot);
+  }
+  const cabKnob = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), brassMat);
+  cabKnob.position.set(0, 0.52, 0.37);
+  group.add(cab, cabTop, cabKnob);
 
-  // Wooden gramophone plinth + spinning black vinyl LP record
-  const box = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.16, 0.52), oakMat);
-  box.position.y = 1.02;
+  // Beveled gramophone plinth + brass hand-crank + spinning black vinyl LP record
+  const box = new THREE.Mesh(createBeveledBoxGeometry(0.54, 0.16, 0.54, 0.018, 2), oakMat);
+  box.position.y = 1.025;
+  const crankShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.14, 8), brassMat);
+  crankShaft.rotation.z = Math.PI / 2;
+  crankShaft.position.set(0.32, 1.025, 0);
+  const crankHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.09, 8), oakMat);
+  crankHandle.rotation.z = Math.PI / 2;
+  crankHandle.position.set(0.41, 1.08, 0);
+  const crankArm = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.075, 0.016), brassMat);
+  crankArm.position.set(0.38, 1.055, 0);
+  group.add(crankShaft, crankArm, crankHandle);
+
   const vinylDisc = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.22, 0.22, 0.015, 24),
-    new THREE.MeshStandardMaterial({ color: '#141519', roughness: 0.25, metalness: 0.45 }),
+    new THREE.CylinderGeometry(0.225, 0.225, 0.015, 28),
+    new THREE.MeshStandardMaterial({ color: '#141519', roughness: 0.22, metalness: 0.55 }),
   );
-  vinylDisc.position.y = 1.115;
+  vinylDisc.position.y = 1.12;
+  const grooveRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.155, 0.003, 5, 28),
+    new THREE.MeshStandardMaterial({ color: '#2b2d34', roughness: 0.3, metalness: 0.65 }),
+  );
+  grooveRing.rotation.x = Math.PI / 2;
+  grooveRing.position.y = 0.009;
   const label = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.075, 0.075, 0.018, 16),
-    new THREE.MeshStandardMaterial({ color: '#a32638', roughness: 0.5 }),
+    new THREE.CylinderGeometry(0.075, 0.075, 0.018, 18),
+    new THREE.MeshStandardMaterial({ color: '#a32638', roughness: 0.48 }),
   );
-  vinylDisc.add(label);
+  vinylDisc.add(grooveRing, label);
 
-  // Iconic flared antique-brass horn (LatheGeometry!)
+  // Iconic fluted 8-petal morning-glory antique-brass horn!
   const hornPivot = new THREE.Group();
   hornPivot.position.set(-0.16, 1.18, -0.14);
   const hornPts = [
     new THREE.Vector2(0.022, 0.0),
     new THREE.Vector2(0.04, 0.14),
-    new THREE.Vector2(0.09, 0.32),
-    new THREE.Vector2(0.2, 0.5),
-    new THREE.Vector2(0.32, 0.62),
+    new THREE.Vector2(0.095, 0.32),
+    new THREE.Vector2(0.21, 0.5),
+    new THREE.Vector2(0.35, 0.64),
   ];
-  const hornGeo = new THREE.LatheGeometry(hornPts, 24);
+  const hornGeo = new THREE.LatheGeometry(hornPts, 32);
+  const hPos = hornGeo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < hPos.count; i += 1) {
+    const px = hPos.getX(i);
+    const py = hPos.getY(i);
+    const pz = hPos.getZ(i);
+    const flare = THREE.MathUtils.smoothstep(py, 0.24, 0.64);
+    if (flare > 0.01) {
+      const a = Math.atan2(pz, px);
+      const flute = 1 + Math.sin(a * 8) * 0.075 * flare;
+      hPos.setXYZ(i, px * flute, py + Math.sin(a * 8) * 0.024 * flare, pz * flute);
+    }
+  }
+  hornGeo.computeVertexNormals();
   const horn = new THREE.Mesh(
     hornGeo,
     new THREE.MeshStandardMaterial({
-      color: '#dfb86c',
-      roughness: 0.22,
-      metalness: 0.9,
+      color: '#e2bc70',
+      roughness: 0.2,
+      metalness: 0.92,
       side: THREE.DoubleSide,
     }),
   );
@@ -356,9 +615,16 @@ function createVintageGramophone(oakMat: THREE.Material, brassMat: THREE.Materia
   horn.rotation.z = -0.35;
   hornPivot.add(horn);
 
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.26, 8), brassMat);
-  arm.rotation.z = Math.PI / 2;
-  arm.position.set(0.08, 1.14, 0.04);
+  // Curved S-tube tonearm + cylindrical brass reproducer soundbox
+  const armCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.16, 1.18, -0.14),
+    new THREE.Vector3(-0.04, 1.16, -0.02),
+    new THREE.Vector3(0.11, 1.145, 0.05),
+  ]);
+  const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 12, 0.011, 7, false), brassMat);
+  const soundbox = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.018, 12), brassMat);
+  soundbox.rotation.x = Math.PI / 2;
+  soundbox.position.set(0.11, 1.145, 0.05);
 
   const hitMesh = new THREE.Mesh(
     new THREE.BoxGeometry(1.05, 1.9, 0.95),
@@ -368,7 +634,7 @@ function createVintageGramophone(oakMat: THREE.Material, brassMat: THREE.Materia
   hitMesh.layers.enable(1);
   hitMesh.userData = { pickType: 'gramophone', realm: 'indoor' };
 
-  group.add(box, vinylDisc, hornPivot, arm, hitMesh);
+  group.add(box, vinylDisc, hornPivot, arm, soundbox, hitMesh);
   return { group, vinylDisc, hornPivot, hitMesh };
 }
 
@@ -384,16 +650,24 @@ function createBookshelfWithNutcracker(oakMat: THREE.Material, brassMat: THREE.M
 
   const backBoard = new THREE.Mesh(new THREE.BoxGeometry(shelfW, shelfH, 0.05), oakMat);
   backBoard.position.set(0, shelfH * 0.5, -shelfD * 0.45);
-  const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.09, shelfH, shelfD), oakMat);
+  const sideL = new THREE.Mesh(createBeveledBoxGeometry(0.095, shelfH, shelfD, 0.012, 1), oakMat);
   sideL.position.set(-shelfW * 0.5, shelfH * 0.5, 0);
   const sideR = sideL.clone();
   sideR.position.x = shelfW * 0.5;
-  g.add(backBoard, sideL, sideR);
+  // Architectural crown cornice molding & baseboard plinth
+  const crown = new THREE.Mesh(createBeveledBoxGeometry(shelfW + 0.24, 0.14, shelfD + 0.14, 0.02, 2), oakMat);
+  crown.position.set(0, shelfH + 0.04, 0.03);
+  const plinth = new THREE.Mesh(createBeveledBoxGeometry(shelfW + 0.18, 0.12, shelfD + 0.08, 0.015, 1), oakMat);
+  plinth.position.set(0, 0.06, 0.02);
+  g.add(backBoard, sideL, sideR, crown, plinth);
 
   const bookColors = ['#7c1f2e', '#1a4236', '#1e3a5c', '#9c6e32', '#522938', '#2d4739', '#b89a67'];
-  const shelfYs = [0.12, 0.78, 1.46, 2.14, 2.82, 3.22];
+  const shelfYs = [0.14, 0.78, 1.46, 2.14, 2.82, 3.22];
   shelfYs.forEach((sy, idx) => {
-    const plank = new THREE.Mesh(new THREE.BoxGeometry(shelfW + 0.08, 0.075, shelfD + 0.04), oakMat);
+    const plank = new THREE.Mesh(
+      createBeveledBoxGeometry(shelfW + 0.08, 0.075, shelfD + 0.04, 0.01, 1),
+      oakMat,
+    );
     plank.position.set(0, sy, 0);
     g.add(plank);
 
@@ -408,34 +682,75 @@ function createBookshelfWithNutcracker(oakMat: THREE.Material, brassMat: THREE.M
         const bh = 0.38 + ((idx * 7 + b * 11) % 5) * 0.045;
         const col = bookColors[(idx * 4 + b) % bookColors.length];
         const book = new THREE.Mesh(
-          new THREE.BoxGeometry(bw, bh, 0.3),
-          new THREE.MeshStandardMaterial({ color: col, roughness: 0.78 }),
+          createBeveledBoxGeometry(bw, bh, 0.3, 0.006, 1),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.72 }),
         );
-        book.position.set(cursorX + bw * 0.5, sy + 0.038 + bh * 0.5, 0.02);
+        const tilt = b === 5 && idx !== 2 ? -0.14 : 0;
+        book.position.set(cursorX + bw * 0.5 + (tilt ? 0.03 : 0), sy + 0.038 + bh * 0.5, 0.02);
+        book.rotation.z = tilt;
+        // Gold leather spine band accents
+        if (b % 2 === 0) {
+          const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.004, 0.014, 0.305), brassMat);
+          band.position.y = bh * 0.22;
+          book.add(band);
+        }
         g.add(book);
-        cursorX += bw + 0.016;
+        cursorX += bw + 0.018;
       }
     }
   });
 
-  // Clickable Painted Wooden Nutcracker Soldier!
+  // Sculpted Painted Wooden Nutcracker Soldier with shako hat, plume, beard, epaulets & pedestal!
   const nutcrackerRoot = new THREE.Group();
   nutcrackerRoot.position.set(0.32, 1.5, 0.06);
-  const nutRed = new THREE.MeshStandardMaterial({ color: '#a81f35', roughness: 0.42 });
-  const nutDark = new THREE.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.48 });
+  const nutRed = new THREE.MeshStandardMaterial({ color: '#a81f35', roughness: 0.38 });
+  const nutDark = new THREE.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.44 });
   const nutFace = new THREE.MeshStandardMaterial({ color: '#f0d4b6', roughness: 0.62 });
-  const nutLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.072, 0.22, 10), nutDark);
-  nutLegs.position.y = 0.11;
-  const nutTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.076, 0.24, 10), nutRed);
-  nutTorso.position.y = 0.34;
-  const nutHead = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), nutFace);
-  nutHead.position.y = 0.52;
-  const nutHat = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.074, 0.18, 10), nutDark);
-  nutHat.position.y = 0.67;
+  const nutHair = new THREE.MeshStandardMaterial({ color: '#f6f1e6', roughness: 0.88 });
+
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.045, 14), nutRed);
+  ped.position.y = 0.022;
+  for (const lx of [-0.042, 0.042]) {
+    const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.036, 0.2, 10), nutDark);
+    boot.position.set(lx, 0.14, 0);
+    nutcrackerRoot.add(boot);
+  }
+  const nutTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.078, 0.26, 12), nutRed);
+  nutTorso.position.y = 0.35;
+  const nutBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.083, 0.083, 0.035, 12), nutDark);
+  nutBelt.position.y = 0.28;
+  const nutBuckle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.042, 0.02), brassMat);
+  nutBuckle.position.set(0, 0.28, 0.078);
+  for (const sx of [-0.095, 0.095]) {
+    const ep = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), brassMat);
+    ep.scale.set(1.2, 0.6, 0.9);
+    ep.position.set(sx, 0.45, 0);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.2, 8), nutRed);
+    arm.position.set(sx * 1.05, 0.34, 0);
+    nutcrackerRoot.add(ep, arm);
+  }
+  // Gold tunic braid frogs
+  for (const fy of [0.35, 0.40]) {
+    const braid = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.012, 0.015), brassMat);
+    braid.position.set(0, fy, 0.082);
+    nutcrackerRoot.add(braid);
+  }
+  const nutHead = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), nutFace);
+  nutHead.position.y = 0.535;
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.11, 8), nutHair);
+  beard.rotation.x = Math.PI;
+  beard.position.set(0, 0.46, 0.068);
+  const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.018, 0.024), nutHair);
+  mustache.position.set(0, 0.505, 0.074);
+  const nutHat = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.074, 0.2, 12), nutDark);
+  nutHat.position.y = 0.685;
   const nutBand = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.012, 6, 14), brassMat);
   nutBand.rotation.x = Math.PI / 2;
-  nutBand.position.y = 0.59;
-  nutcrackerRoot.add(nutLegs, nutTorso, nutHead, nutHat, nutBand);
+  nutBand.position.y = 0.6;
+  const plume = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), nutRed);
+  plume.scale.set(0.7, 1.8, 0.7);
+  plume.position.set(0, 0.81, 0.055);
+  nutcrackerRoot.add(ped, nutTorso, nutBelt, nutBuckle, nutHead, beard, mustache, nutHat, nutBand, plume);
 
   const nutcrackerHit = new THREE.Mesh(
     new THREE.BoxGeometry(0.55, 0.9, 0.48),
@@ -447,7 +762,6 @@ function createBookshelfWithNutcracker(oakMat: THREE.Material, brassMat: THREE.M
   nutcrackerRoot.add(nutcrackerHit);
   g.add(nutcrackerRoot);
 
-  // Warm fairy-light droplets along top crown
   const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd98a').multiplyScalar(1.65) });
   for (let i = 0; i < 10; i += 1) {
     const bx = (i / 9 - 0.5) * (shelfW - 0.16);
@@ -468,28 +782,48 @@ function createPendulumClock(oakMat: THREE.Material, brassMat: THREE.Material): 
   const group = new THREE.Group();
   const faceTex = createClockFaceTexture();
 
-  const caseBox = new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.95, 0.34), oakMat);
+  const caseBox = new THREE.Mesh(createBeveledBoxGeometry(0.84, 1.95, 0.34, 0.028, 2), oakMat);
   caseBox.position.y = 0.98;
-  const pediment = new THREE.Mesh(new THREE.ConeGeometry(0.58, 0.38, 4), oakMat);
-  pediment.rotation.y = Math.PI / 4;
-  pediment.position.y = 2.14;
+  // Broken-arch carved swan-neck crown pediment + central brass finial
+  for (const s of [-1, 1]) {
+    const archCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(s * 0.44, 1.94, 0),
+      new THREE.Vector3(s * 0.32, 2.18, 0),
+      new THREE.Vector3(s * 0.14, 2.24, 0),
+      new THREE.Vector3(s * 0.12, 2.14, 0),
+    ]);
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(archCurve, 12, 0.055, 7, false), oakMat));
+  }
+  const finial = new THREE.Mesh(new THREE.LatheGeometry([
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.065, 0.03),
+    new THREE.Vector2(0.04, 0.1),
+    new THREE.Vector2(0.055, 0.16),
+    new THREE.Vector2(0, 0.25),
+  ], 10), brassMat);
+  finial.position.y = 1.96;
+  group.add(finial);
 
   const dial = new THREE.Mesh(
     new THREE.CircleGeometry(0.32, 24),
     new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.45 }),
   );
   dial.position.set(0, 1.48, 0.18);
-  const dialRim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.025, 10, 24), brassMat);
+  const dialRim = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.026, 10, 28), brassMat);
   dialRim.position.set(0, 1.48, 0.18);
 
+  // Brass lyre pendulum behind subtle beveled molding frame
   const pendulumPivot = new THREE.Group();
   pendulumPivot.position.set(0, 1.05, 0.19);
-  const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.72, 8), brassMat);
-  rod.position.y = -0.36;
-  const bob = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.03, 18), brassMat);
+  for (const rx of [-0.02, 0, 0.02]) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.72, 6), brassMat);
+    rod.position.set(rx, -0.36, 0);
+    pendulumPivot.add(rod);
+  }
+  const bob = new THREE.Mesh(new THREE.CylinderGeometry(0.098, 0.098, 0.032, 20), brassMat);
   bob.rotation.x = Math.PI / 2;
   bob.position.y = -0.74;
-  pendulumPivot.add(rod, bob);
+  pendulumPivot.add(bob);
 
   const hitMesh = new THREE.Mesh(
     new THREE.BoxGeometry(1.05, 2.3, 0.55),
@@ -499,7 +833,7 @@ function createPendulumClock(oakMat: THREE.Material, brassMat: THREE.Material): 
   hitMesh.layers.enable(1);
   hitMesh.userData = { pickType: 'clock', realm: 'indoor' };
 
-  group.add(caseBox, pediment, dial, dialRim, pendulumPivot, hitMesh);
+  group.add(caseBox, dial, dialRim, pendulumPivot, hitMesh);
   return { group, pendulumPivot, hitMesh, faceTex };
 }
 
@@ -530,9 +864,9 @@ function createToyTrainTrack(trackRadius: number, brassMat: THREE.Material): {
   }
 
   const trainPivot = new THREE.Group();
-  const locoRedMat = new THREE.MeshStandardMaterial({ color: '#a31f34', roughness: 0.34, metalness: 0.25 });
-  const blackIronMat = new THREE.MeshStandardMaterial({ color: '#181b20', roughness: 0.45, metalness: 0.72 });
-  const coachGreenMat = new THREE.MeshStandardMaterial({ color: '#184235', roughness: 0.42, metalness: 0.18 });
+  const locoRedMat = new THREE.MeshStandardMaterial({ color: '#a31f34', roughness: 0.3, metalness: 0.28 });
+  const blackIronMat = new THREE.MeshStandardMaterial({ color: '#181b20', roughness: 0.42, metalness: 0.78 });
+  const coachGreenMat = new THREE.MeshStandardMaterial({ color: '#184235', roughness: 0.38, metalness: 0.2 });
   const lampGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe29c').multiplyScalar(1.9) });
 
   const placeCarOnTrack = (car: THREE.Group, angleOffset: number) => {
@@ -543,32 +877,51 @@ function createToyTrainTrack(trackRadius: number, brassMat: THREE.Material): {
     trainPivot.add(holder);
   };
 
-  // Classic Steam Locomotive
+  // Classic Victorian Steam Locomotive with boiler bands, cowcatcher, bell & side connecting rods!
   const loco = new THREE.Group();
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.48), blackIronMat);
+  const chassis = new THREE.Mesh(createBeveledBoxGeometry(0.2, 0.06, 0.48, 0.008, 1), blackIronMat);
   chassis.position.y = 0.065;
-  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.28, 14), locoRedMat);
+  const boiler = new THREE.Mesh(new THREE.CylinderGeometry(0.084, 0.084, 0.28, 16), locoRedMat);
   boiler.rotation.x = Math.PI / 2;
   boiler.position.set(0, 0.16, -0.06);
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.18), locoRedMat);
+  for (const bz of [-0.14, -0.04, 0.04]) {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.086, 0.006, 6, 18), brassMat);
+    band.position.set(0, 0.16, bz);
+    loco.add(band);
+  }
+  const cowcatcher = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.1, 4), blackIronMat);
+  cowcatcher.rotation.x = -Math.PI / 2;
+  cowcatcher.rotation.z = Math.PI / 4;
+  cowcatcher.position.set(0, 0.062, -0.27);
+  const cab = new THREE.Mesh(createBeveledBoxGeometry(0.2, 0.22, 0.18, 0.012, 1), locoRedMat);
   cab.position.set(0, 0.19, 0.14);
-  const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.21), brassMat);
+  const cabRoof = new THREE.Mesh(createBeveledBoxGeometry(0.23, 0.032, 0.22, 0.008, 1), brassMat);
   cabRoof.position.set(0, 0.31, 0.14);
-  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.026, 0.13, 10), blackIronMat);
-  stack.position.set(0, 0.27, -0.14);
+  const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.026, 0.14, 12), blackIronMat);
+  stack.position.set(0, 0.275, -0.14);
+  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), brassMat);
+  bell.position.set(0, 0.26, -0.07);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), brassMat);
-  dome.position.set(0, 0.24, -0.02);
+  dome.position.set(0, 0.24, -0.01);
   const headlamp = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), lampGlowMat);
   headlamp.position.set(0, 0.175, -0.21);
-  loco.add(chassis, boiler, cab, cabRoof, stack, dome, headlamp);
+  loco.add(chassis, boiler, cowcatcher, cab, cabRoof, stack, bell, dome, headlamp);
 
   for (const wz of [-0.14, 0.0, 0.14]) {
     for (const wx of [-0.105, 0.105]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.022, 12), brassMat);
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.024, 14), brassMat);
       wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(wx, 0.046, wz);
-      loco.add(wheel);
+      wheel.position.set(wx, 0.048, wz);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.028, 10), blackIronMat);
+      hub.rotation.z = Math.PI / 2;
+      hub.position.set(wx, 0.048, wz);
+      loco.add(wheel, hub);
     }
+  }
+  for (const wx of [-0.118, 0.118]) {
+    const rod = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.014, 0.29), brassMat);
+    rod.position.set(wx, 0.042, 0);
+    loco.add(rod);
   }
   const trainHit = new THREE.Mesh(
     new THREE.BoxGeometry(0.52, 0.48, 0.9),
@@ -580,43 +933,71 @@ function createToyTrainTrack(trackRadius: number, brassMat: THREE.Material): {
   loco.add(trainHit);
   placeCarOnTrack(loco, 0);
 
-  // Gift Tender Car
+  // Gift Tender Car with miniature ribboned presents
   const tender = new THREE.Group();
-  const tBody = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.32), coachGreenMat);
+  const tBody = new THREE.Mesh(createBeveledBoxGeometry(0.18, 0.13, 0.32, 0.01, 1), coachGreenMat);
   tBody.position.y = 0.11;
   const g1 = new THREE.Mesh(
-    new THREE.BoxGeometry(0.085, 0.085, 0.085),
+    createBeveledBoxGeometry(0.085, 0.085, 0.085, 0.008, 1),
     new THREE.MeshStandardMaterial({ color: '#d8b468', roughness: 0.35 }),
   );
   g1.position.set(-0.025, 0.21, -0.05);
   const g2 = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 0.095, 0.08),
+    createBeveledBoxGeometry(0.08, 0.095, 0.08, 0.008, 1),
     new THREE.MeshStandardMaterial({ color: '#a82238', roughness: 0.45 }),
   );
   g2.position.set(0.03, 0.215, 0.06);
   tender.add(tBody, g1, g2);
   placeCarOnTrack(tender, -0.34);
 
-  // Glowing Holiday Passenger Caboose
+  // Glowing Holiday Passenger Caboose with roof cupola & framed windows
   const coach = new THREE.Group();
-  const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.19, 0.36), locoRedMat);
+  const cBody = new THREE.Mesh(createBeveledBoxGeometry(0.19, 0.19, 0.36, 0.012, 1), locoRedMat);
   cBody.position.y = 0.15;
-  const cRoof = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.032, 0.4), brassMat);
+  const cRoof = new THREE.Mesh(createBeveledBoxGeometry(0.21, 0.03, 0.4, 0.008, 1), brassMat);
   cRoof.position.y = 0.26;
+  const cupola = new THREE.Mesh(createBeveledBoxGeometry(0.14, 0.065, 0.14, 0.008, 1), locoRedMat);
+  cupola.position.y = 0.305;
   const cWinL = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.08), lampGlowMat);
   cWinL.rotation.y = -Math.PI / 2;
   cWinL.position.set(-0.098, 0.16, 0);
   const cWinR = cWinL.clone();
   cWinR.rotation.y = Math.PI / 2;
   cWinR.position.x = 0.098;
-  coach.add(cBody, cRoof, cWinL, cWinR);
+  coach.add(cBody, cRoof, cupola, cWinL, cWinR);
   placeCarOnTrack(coach, -0.68);
 
   trackGroup.add(trainPivot);
   return { trackGroup, trainPivot, trainHit };
 }
 
-/** 100% Original Cozy Companion: Sleepy Fluffy Arctic Snow Fox curled on a sculpted sheepskin fur rug! */
+function createFurTexture(): THREE.CanvasTexture {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 420; i += 1) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const v = 100 + Math.floor(Math.random() * 85);
+    ctx.strokeStyle = `rgba(${v},${v},${v},0.45)`;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (Math.random() - 0.5) * 6, y + 8 + Math.random() * 7);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
+/** 100% Original Cozy Companion: Plush Brushed-Fur Arctic Snow Fox curled on a sheepskin rug! */
 function createSleepySnowFox(): {
   group: THREE.Group;
   headGroup: THREE.Group;
@@ -624,13 +1005,25 @@ function createSleepySnowFox(): {
   hitMesh: THREE.Mesh;
 } {
   const group = new THREE.Group();
-  const furMat = new THREE.MeshStandardMaterial({ color: '#f2ece2', roughness: 0.92, metalness: 0.02 });
-  const creamMat = new THREE.MeshStandardMaterial({ color: '#e6dccb', roughness: 0.94 });
+  const furBump = createFurTexture();
+  const furMat = new THREE.MeshStandardMaterial({
+    color: '#f4eee5',
+    bumpMap: furBump,
+    bumpScale: 0.015,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const creamMat = new THREE.MeshStandardMaterial({
+    color: '#e8decb',
+    bumpMap: furBump,
+    bumpScale: 0.02,
+    roughness: 0.95,
+  });
   const earPinkMat = new THREE.MeshStandardMaterial({ color: '#d9a49c', roughness: 0.82 });
-  const noseMat = new THREE.MeshStandardMaterial({ color: '#1c1816', roughness: 0.28, metalness: 0.2 });
+  const noseMat = new THREE.MeshStandardMaterial({ color: '#1c1816', roughness: 0.24, metalness: 0.25 });
 
-  // Sculpted organic fluffy ivory sheepskin rug beneath the fox
-  const rugGeo = new THREE.CylinderGeometry(0.86, 0.92, 0.055, 24);
+  // Sculpted organic fluffy ivory sheepskin rug
+  const rugGeo = new THREE.CylinderGeometry(0.88, 0.94, 0.055, 28);
   const rugPos = rugGeo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < rugPos.count; i += 1) {
     const x = rugPos.getX(i);
@@ -645,29 +1038,40 @@ function createSleepySnowFox(): {
   sheepskin.position.y = 0.028;
   group.add(sheepskin);
 
-  // Curled plump snowy fox body
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), furMat);
+  // Curled plump snowy fox body + tucked front paws under chin
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.35, 20, 16), furMat);
   body.scale.set(1.25, 0.72, 0.96);
   body.position.set(0.02, 0.24, -0.02);
-  group.add(body);
+  const shoulderRuff = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), furMat);
+  shoulderRuff.scale.set(1.05, 0.84, 1.0);
+  shoulderRuff.position.set(-0.22, 0.25, 0.06);
+  for (const px of [-0.36, -0.18]) {
+    const paw = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.12, 6, 10), furMat);
+    paw.rotation.x = Math.PI / 2;
+    paw.position.set(px, 0.095, 0.3);
+    group.add(paw);
+  }
+  group.add(body, shoulderRuff);
 
-  // Resting head tucked gently on front paws
+  // Resting head with fluffy cheek ruffs, tapered snout & peaceful closed eyelashes
   const headGroup = new THREE.Group();
   headGroup.position.set(-0.28, 0.29, 0.16);
   headGroup.rotation.y = 0.42;
 
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 14), furMat);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 16), furMat);
   skull.scale.set(1.06, 0.88, 1.0);
-  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 12), furMat);
+  const snout = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.25, 14), furMat);
   snout.rotation.x = Math.PI / 2 + 0.12;
-  snout.position.set(0, -0.04, 0.21);
+  snout.position.set(0, -0.04, 0.22);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), noseMat);
-  nose.position.set(0, -0.055, 0.33);
+  nose.position.set(0, -0.055, 0.34);
   headGroup.add(skull, snout, nose);
 
-  // Expressive pointed Arctic fox ears + peaceful closed sleeping eye arcs
   for (const sx of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.078, 0.22, 10), furMat);
+    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), furMat);
+    cheek.scale.set(1.2, 0.72, 0.85);
+    cheek.position.set(sx * 0.15, -0.04, 0.06);
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.23, 10), furMat);
     ear.position.set(sx * 0.13, 0.19, -0.02);
     ear.rotation.z = -sx * 0.26;
     ear.rotation.x = 0.1;
@@ -677,23 +1081,60 @@ function createSleepySnowFox(): {
     const eye = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 6, 12, Math.PI), noseMat);
     eye.position.set(sx * 0.088, 0.025, 0.175);
     eye.rotation.z = Math.PI;
-    headGroup.add(ear, innerEar, eye);
+    headGroup.add(cheek, ear, innerEar, eye);
   }
   group.add(headGroup);
 
-  // Fluffy curled snow-fox tail wrapping warmly around the front
+  // Sweeping plush bushy tail built as a single seamless variable-radius tapered mesh
   const tailGroup = new THREE.Group();
   tailGroup.position.set(0.36, 0.18, 0.12);
   const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0.16, 0.02, 0.22),
-    new THREE.Vector3(-0.08, 0.04, 0.34),
-    new THREE.Vector3(-0.34, 0.03, 0.28),
+    new THREE.Vector3(-0.02, -0.01, -0.02),
+    new THREE.Vector3(0.18, 0.02, 0.22),
+    new THREE.Vector3(-0.08, 0.045, 0.37),
+    new THREE.Vector3(-0.34, 0.032, 0.3),
+    new THREE.Vector3(-0.49, 0.022, 0.24),
   ]);
-  const tailTube = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 20, 0.125, 12, false), furMat);
-  const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), furMat);
-  tailTip.position.set(-0.34, 0.03, 0.28);
-  tailGroup.add(tailTube, tailTip);
+  const tSegs = 28;
+  const rSegs = 16;
+  const frames = tailCurve.computeFrenetFrames(tSegs, false);
+  const tPos: number[] = [];
+  const tUv: number[] = [];
+  const tIdx: number[] = [];
+  for (let i = 0; i <= tSegs; i += 1) {
+    const t = i / tSegs;
+    const pt = tailCurve.getPointAt(t);
+    const env = Math.sin(Math.pow(t, 0.72) * Math.PI);
+    const r = 0.008 + 0.17 * Math.pow(Math.max(0, env), 0.78);
+    const nrm = frames.normals[i];
+    const bin = frames.binormals[i];
+    for (let j = 0; j <= rSegs; j += 1) {
+      const a = (j / rSegs) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      // Slight soft vertical flattening so tail rests cozily on the sheepskin rug
+      const ox = (nrm.x * ca + bin.x * sa) * r;
+      const oy = (nrm.y * ca + bin.y * sa) * r * 0.84;
+      const oz = (nrm.z * ca + bin.z * sa) * r;
+      tPos.push(pt.x + ox, pt.y + oy, pt.z + oz);
+      tUv.push(t * 2, j / rSegs);
+    }
+  }
+  const stride = rSegs + 1;
+  for (let i = 0; i < tSegs; i += 1) {
+    for (let j = 0; j < rSegs; j += 1) {
+      const a = i * stride + j;
+      const b = a + stride;
+      tIdx.push(a, a + 1, b, b, a + 1, b + 1);
+    }
+  }
+  const tailGeo = new THREE.BufferGeometry();
+  tailGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
+  tailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tUv, 2));
+  tailGeo.setIndex(tIdx);
+  tailGeo.computeVertexNormals();
+  const tailMesh = new THREE.Mesh(tailGeo, furMat);
+  tailGroup.add(tailMesh);
   group.add(tailGroup);
 
   const hitMesh = new THREE.Mesh(
@@ -708,7 +1149,7 @@ function createSleepySnowFox(): {
   return { group, headGroup, tailGroup, hitMesh };
 }
 
-/** 100% Original Observatory Prop: Antique Brass Astronomical Stargazing Telescope aimed at the Aurora Window! */
+/** 100% Original Observatory Prop: Antique Brass Astronomical Stargazing Telescope with Finder Scope! */
 function createBrassTelescope(oakMat: THREE.Material, brassMat: THREE.Material): {
   group: THREE.Group;
   tubePivot: THREE.Group;
@@ -716,37 +1157,53 @@ function createBrassTelescope(oakMat: THREE.Material, brassMat: THREE.Material):
 } {
   const group = new THREE.Group();
 
-  // Mahogany tripod legs with brass foot tips
+  // Tapered mahogany tripod legs with brass ferrules & central spreader ring
   for (let i = 0; i < 3; i += 1) {
     const a = (i / 3) * Math.PI * 2 + 0.4;
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.018, 1.38, 8), oakMat);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 1.38, 10), oakMat);
     leg.position.set(Math.cos(a) * 0.26, 0.62, Math.sin(a) * 0.26);
     leg.rotation.z = -Math.cos(a) * 0.36;
     leg.rotation.x = Math.sin(a) * 0.36;
-    group.add(leg);
+    const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.021, 0.015, 0.14, 8), brassMat);
+    ferrule.position.set(Math.cos(a) * 0.49, 0.07, Math.sin(a) * 0.49);
+    ferrule.rotation.z = -Math.cos(a) * 0.36;
+    ferrule.rotation.x = Math.sin(a) * 0.36;
+    group.add(leg, ferrule);
   }
-  const yoke = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, 0.14, 12), brassMat);
+  const spreader = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.012, 6, 18), brassMat);
+  spreader.rotation.x = Math.PI / 2;
+  spreader.position.y = 0.62;
+  const yoke = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.072, 0.15, 14), brassMat);
   yoke.position.y = 1.24;
-  group.add(yoke);
+  group.add(spreader, yoke);
 
   const tubePivot = new THREE.Group();
   tubePivot.position.set(0, 1.34, 0);
   tubePivot.rotation.x = 0.36;
-  const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.05, 1.02, 18), brassMat);
+  const mainTube = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.052, 1.04, 20), brassMat);
   mainTube.rotation.x = Math.PI / 2;
-  const dewShield = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.072, 0.24, 18), brassMat);
+  const dewShield = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.074, 0.26, 20), brassMat);
   dewShield.rotation.x = Math.PI / 2;
   dewShield.position.z = -0.58;
-  const eyepiece = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.032, 0.22, 12), brassMat);
+  const collarRing = new THREE.Mesh(new THREE.TorusGeometry(0.073, 0.01, 6, 18), brassMat);
+  collarRing.position.z = -0.42;
+  const eyepiece = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.034, 0.24, 14), brassMat);
   eyepiece.rotation.x = Math.PI / 2;
   eyepiece.position.z = 0.56;
+  const focusKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.07, 10), brassMat);
+  focusKnob.rotation.z = Math.PI / 2;
+  focusKnob.position.set(0.045, -0.02, 0.42);
+  // Parallel miniature brass finder scope mounted on twin rings
+  const finder = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.36, 10), brassMat);
+  finder.rotation.x = Math.PI / 2;
+  finder.position.set(0, 0.1, 0.06);
   const lensGlass = new THREE.Mesh(
-    new THREE.CircleGeometry(0.068, 16),
+    new THREE.CircleGeometry(0.07, 18),
     new THREE.MeshPhysicalMaterial({ color: '#78e6d2', roughness: 0.05, metalness: 0.2, clearcoat: 1 }),
   );
-  lensGlass.position.z = -0.7;
+  lensGlass.position.z = -0.715;
   lensGlass.rotation.y = Math.PI;
-  tubePivot.add(mainTube, dewShield, eyepiece, lensGlass);
+  tubePivot.add(mainTube, dewShield, collarRing, eyepiece, focusKnob, finder, lensGlass);
   group.add(tubePivot);
 
   const hitMesh = new THREE.Mesh(
@@ -862,7 +1319,6 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
     normalScale: new THREE.Vector2(0.95, 0.95),
     roughness: 0.92,
   });
-  const wreathMat = new THREE.MeshStandardMaterial({ color: '#154533', roughness: 0.78 });
 
   // Grounding contact shadow helper so every piece of furniture sits solidly anchored to the floor!
   const contactMat = new THREE.MeshBasicMaterial({
@@ -1131,27 +1587,75 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
   }
   fireplace.add(frameOuter, frameInnerMat, canvasPlane, picLampBar, picLampArm);
 
-  // Lush Sculpted Evergreen Pine-Sprig Mantel Garland (82 angled pine boughs + glossy holly berries + fairy lights!)
+  // Lush Feathery 3D Botanical Pine-Bough Mantel Garland (InstancedMesh + pinecones + berries + satin bows!)
+  const garlandMaps = createBotanicalPineBoughMaps(0.0, false);
+  const garlandGeo = createVolumetricPineBoughGeometry(0.28, 0.34);
+  const garlandMat = new THREE.MeshStandardMaterial({
+    map: garlandMaps.map,
+    normalMap: garlandMaps.normalMap,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughnessMap: garlandMaps.roughnessMap,
+    vertexColors: true,
+    alphaTest: 0.36,
+    side: THREE.DoubleSide,
+    roughness: 0.82,
+    emissive: '#1e1204',
+    emissiveIntensity: 0.26,
+  });
+  const garlandCount = 46;
+  const garlandInst = new THREE.InstancedMesh(garlandGeo, garlandMat, garlandCount);
+  const gDummy = new THREE.Object3D();
+  const gTint = new THREE.Color();
+  for (let i = 0; i < garlandCount; i += 1) {
+    const t = i / (garlandCount - 1);
+    const gx = (t - 0.5) * 3.12;
+    const sag = Math.sin(t * Math.PI) * 0.085;
+    gDummy.position.set(gx, 2.41 - sag * 0.45 + ((i % 3) - 1) * 0.032, 0.56 + (i % 2) * 0.045);
+    gDummy.rotation.set(
+      0.18 + (i % 3) * 0.16,
+      (i % 2 === 0 ? 1 : -1) * 0.72 + (t - 0.5) * 0.45,
+      (i % 2 === 0 ? 1 : -1) * 0.26,
+      'YXZ',
+    );
+    gDummy.scale.setScalar(0.88 + (i % 3) * 0.12);
+    gDummy.updateMatrix();
+    garlandInst.setMatrixAt(i, gDummy.matrix);
+    gTint.set(i % 2 === 0 ? '#9ab69c' : '#bfd0b2');
+    garlandInst.setColorAt(i, gTint);
+  }
+  garlandInst.instanceMatrix.needsUpdate = true;
+  if (garlandInst.instanceColor) garlandInst.instanceColor.needsUpdate = true;
+  fireplace.add(garlandInst);
+
+  const garlandConeGeo = createSculptedPineconeGeometry(0.055, 0.12);
+  const garlandConeMat = new THREE.MeshStandardMaterial({ color: '#5b361f', roughness: 0.86 });
+  for (const cx of [-1.22, -0.52, 0.38, 1.18]) {
+    const pc = new THREE.Mesh(garlandConeGeo, garlandConeMat);
+    pc.position.set(cx, 2.34, 0.65);
+    pc.rotation.set(1.15, cx * 0.6, 0.3);
+    fireplace.add(pc);
+  }
+  const garlandBowGeo = createSatinBowGeometry(0.82);
+  const garlandBowMat = new THREE.MeshStandardMaterial({ color: '#8e1526', roughness: 0.44, metalness: 0.14 });
+  for (const bx of [-0.92, 0.78]) {
+    const bow = new THREE.Mesh(garlandBowGeo, garlandBowMat);
+    bow.position.set(bx, 2.41, 0.7);
+    fireplace.add(bow);
+  }
   const berryMat = new THREE.MeshStandardMaterial({ color: '#ba1c32', roughness: 0.22, metalness: 0.14 });
-  for (let i = 0; i < 64; i += 1) {
-    const t = i / 63;
-    const gx = (t - 0.5) * 3.04;
+  for (let i = 0; i < 18; i += 1) {
+    const t = i / 17;
+    const gx = (t - 0.5) * 2.94;
     const sag = Math.sin(t * Math.PI) * 0.08;
-    const sprig = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.24, 6), wreathMat);
-    sprig.position.set(gx, 2.41 - sag * 0.42 + ((i % 3) - 1) * 0.032, 0.56 + ((i % 2) * 0.05));
-    sprig.rotation.set(0.95 + (i % 3) * 0.22, (i * 1.1) % 6.28, (i % 2 === 0 ? 1 : -1) * 0.72);
-    fireplace.add(sprig);
-    if (i % 4 === 1) {
-      const berry = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), berryMat);
-      berry.position.set(gx + 0.02, 2.40 - sag * 0.35, 0.64);
-      fireplace.add(berry);
-    }
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), berryMat);
+    berry.position.set(gx + 0.02, 2.38 - sag * 0.35, 0.66);
+    fireplace.add(berry);
   }
   const mantelBulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe09a').multiplyScalar(1.75) });
   for (let i = 0; i < 15; i += 1) {
     const bx = (i / 14 - 0.5) * 2.8;
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), mantelBulbMat);
-    bulb.position.set(bx, 2.38 - Math.sin((i / 14) * Math.PI) * 0.05, 0.67);
+    bulb.position.set(bx, 2.38 - Math.sin((i / 14) * Math.PI) * 0.05, 0.68);
     fireplace.add(bulb);
   }
 
@@ -1568,16 +2072,30 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
   miniGlobe.add(miniBase, miniRim, miniTree, miniGlass);
   fireplace.add(miniGlobe);
 
+  // Turned Victorian Brass Taper Candlesticks with drip saucers & melted wax
+  const holderPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.095, 0),
+    new THREE.Vector2(0.082, 0.022),
+    new THREE.Vector2(0.032, 0.065),
+    new THREE.Vector2(0.048, 0.11),
+    new THREE.Vector2(0.026, 0.16),
+    new THREE.Vector2(0.062, 0.19),
+    new THREE.Vector2(0.038, 0.21),
+    new THREE.Vector2(0, 0.21),
+  ];
+  const holderGeo = new THREE.LatheGeometry(holderPts, 16);
+  const taperWaxGeo = createMeltedCandleGeometry(0.028, 0.28, 12);
   for (const cx of [-1.18, 1.18]) {
-    const holder = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.085, 0.14, 12), brassMat);
-    holder.position.set(cx, 2.49, 0.16);
+    const holder = new THREE.Mesh(holderGeo, brassMat);
+    holder.position.set(cx, 2.42, 0.16);
     const wax = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.032, 0.035, 0.28, 12),
-      new THREE.MeshStandardMaterial({ color: '#f3ead9', roughness: 0.55 }),
+      taperWaxGeo,
+      new THREE.MeshStandardMaterial({ color: '#f3ead9', roughness: 0.54 }),
     );
-    wax.position.set(cx, 2.7, 0.16);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.085, 8), candleFlameMat);
-    flame.position.set(cx, 2.88, 0.16);
+    wax.position.set(cx, 2.61, 0.16);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.088, 8), candleFlameMat);
+    flame.position.set(cx, 2.91, 0.16);
     candleFlames.push(flame);
     fireplace.add(holder, wax, flame);
   }
@@ -2133,34 +2651,37 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
   desk.position.set(1.95, 0, 0.45);
   desk.rotation.y = -0.36;
 
-  const tabletop = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.09, 0.96), oakMat);
+  const tabletop = new THREE.Mesh(createBeveledBoxGeometry(1.78, 0.095, 0.98, 0.024, 2), oakMat);
   tabletop.position.y = 0.9;
-  desk.add(tabletop);
+  const apron = new THREE.Mesh(createBeveledBoxGeometry(1.52, 0.09, 0.78, 0.012, 1), oakMat);
+  apron.position.y = 0.82;
+  desk.add(tabletop, apron);
 
   const runner = new THREE.Mesh(
-    new THREE.BoxGeometry(0.76, 0.014, 0.98),
+    createBeveledBoxGeometry(0.76, 0.016, 1.0, 0.005, 1),
     new THREE.MeshStandardMaterial({ color: '#ece2d0', roughness: 0.88 }),
   );
   runner.position.set(-0.08, 0.952, 0);
   desk.add(runner);
 
+  const deskLegGeo = createTurnedLegGeometry(0.052, 0.046, 0.032, 0.86, 12);
   for (const [lx, lz] of [
     [-0.74, -0.38],
     [0.74, -0.38],
     [-0.74, 0.38],
     [0.74, 0.38],
   ]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.036, 0.88, 10), oakMat);
-    leg.position.set(lx, 0.44, lz);
+    const leg = new THREE.Mesh(deskLegGeo, oakMat);
+    leg.position.set(lx, 0, lz);
     desk.add(leg);
   }
 
-  // Clickable Crimson Wax-Sealed Keepsake Envelope + Feather Quill
+  // Clickable Beveled Crimson Wax-Sealed Keepsake Envelope + Sculpted Feather Quill
   const envGroup = new THREE.Group();
   envGroup.position.set(-0.08, 0.968, 0.12);
   envGroup.rotation.y = 0.12;
   const envelopeMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(0.48, 0.024, 0.33),
+    createBeveledBoxGeometry(0.48, 0.024, 0.33, 0.006, 1),
     new THREE.MeshStandardMaterial({ color: '#f5ede0', roughness: 0.7 }),
   );
   const sealMesh = new THREE.Mesh(
@@ -2180,49 +2701,108 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
   envGroup.add(letterHit);
   desk.add(envGroup);
 
-  const inkwell = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.068, 12), brassMat);
+  const inkwell = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.068, 14), brassMat);
   inkwell.position.set(0.28, 0.98, 0.14);
-  const quillShaft = new THREE.Mesh(
-    new THREE.ConeGeometry(0.014, 0.28, 6),
-    new THREE.MeshStandardMaterial({ color: '#f4eee2', roughness: 0.65 }),
+  const quillShape = new THREE.Shape();
+  quillShape.moveTo(0, 0);
+  quillShape.quadraticCurveTo(0.034, 0.12, 0.016, 0.28);
+  quillShape.quadraticCurveTo(0.0, 0.34, -0.012, 0.32);
+  quillShape.quadraticCurveTo(-0.032, 0.16, 0, 0);
+  const quillVane = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(quillShape, { depth: 0.006, bevelEnabled: false }),
+    new THREE.MeshStandardMaterial({ color: '#f6f0e6', roughness: 0.62 }),
   );
-  quillShaft.position.set(0.32, 1.12, 0.11);
-  quillShaft.rotation.z = -0.35;
-  desk.add(inkwell, quillShaft);
+  quillVane.position.set(0.28, 0.99, 0.14);
+  quillVane.rotation.z = -0.42;
+  desk.add(inkwell, quillVane);
 
-  // Plate of Gingerbread Cookies
+  // Rimmed Porcelain Saucer + Shaped Gingerbread Star & Gingerbread-Man Cookies with White Icing!
+  const saucerPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.11, 0),
+    new THREE.Vector2(0.185, 0.024),
+    new THREE.Vector2(0.19, 0.032),
+    new THREE.Vector2(0.17, 0.034),
+    new THREE.Vector2(0.11, 0.012),
+    new THREE.Vector2(0, 0.012),
+  ];
   const plate = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.18, 0.14, 0.024, 18),
-    new THREE.MeshStandardMaterial({ color: '#f2ece2', roughness: 0.3 }),
+    new THREE.LatheGeometry(saucerPts, 24),
+    new THREE.MeshStandardMaterial({ color: '#f5f0e6', roughness: 0.24, metalness: 0.06 }),
   );
-  plate.position.set(-0.54, 0.96, 0.18);
-  const cookieMat = new THREE.MeshStandardMaterial({ color: '#8f5228', roughness: 0.82 });
-  for (const [cx, cz] of [
-    [-0.055, -0.02],
-    [0.055, 0.03],
-    [0.0, -0.065],
+  plate.position.set(-0.54, 0.948, 0.18);
+  const cookieMat = new THREE.MeshStandardMaterial({ color: '#8f5025', roughness: 0.8 });
+  const icingMat = new THREE.MeshStandardMaterial({ color: '#fbf8f2', roughness: 0.55 });
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i += 1) {
+    const a = (i / 10) * Math.PI * 2;
+    const r = i % 2 === 0 ? 0.056 : 0.026;
+    if (i === 0) starShape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  starShape.closePath();
+  const starCookieGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.015, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.003, bevelSegments: 1 });
+  starCookieGeo.rotateX(-Math.PI / 2);
+  for (const [cx, cz, ry] of [
+    [-0.055, -0.018, 0.2],
+    [0.055, 0.03, -0.45],
+    [0.0, -0.068, 0.85],
   ]) {
-    const cookie = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.018, 10), cookieMat);
-    cookie.position.set(-0.54 + cx, 0.985, 0.18 + cz);
+    const cookie = new THREE.Mesh(starCookieGeo, cookieMat);
+    cookie.position.set(-0.54 + cx, 0.968, 0.18 + cz);
+    cookie.rotation.y = ry;
+    const icing = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 5, 10), icingMat);
+    icing.rotation.x = Math.PI / 2;
+    icing.position.set(0, 0.019, 0);
+    cookie.add(icing);
     desk.add(cookie);
   }
   desk.add(plate);
 
-  // Interactive Steaming Marshmallow Hot Cocoa Mug (Click to swirl warm steam clouds!)
+  // Interactive Steaming Marshmallow Hot Cocoa Mug (Smooth Lathe Ceramic + Curved Handle + Candy-Cane Stirrer!)
   const cocoaGroup = new THREE.Group();
   cocoaGroup.position.set(-0.56, 0.95, -0.2);
-  const mugMat = new THREE.MeshStandardMaterial({ color: '#822234', roughness: 0.32 });
-  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, 0.155, 16), mugMat);
-  mug.position.y = 0.078;
+  const mugMat = new THREE.MeshStandardMaterial({ color: '#8a1e30', roughness: 0.22, metalness: 0.08 });
+  const mugPts = [
+    new THREE.Vector2(0, 0),
+    new THREE.Vector2(0.072, 0),
+    new THREE.Vector2(0.078, 0.04),
+    new THREE.Vector2(0.086, 0.145),
+    new THREE.Vector2(0.082, 0.16),
+    new THREE.Vector2(0.074, 0.158),
+    new THREE.Vector2(0.072, 0.135),
+    new THREE.Vector2(0, 0.135),
+  ];
+  const mug = new THREE.Mesh(new THREE.LatheGeometry(mugPts, 20), mugMat);
   const cocoaTop = new THREE.Mesh(
-    new THREE.CircleGeometry(0.074, 14),
-    new THREE.MeshStandardMaterial({ color: '#3b2114', roughness: 0.25 }),
+    new THREE.CircleGeometry(0.074, 16),
+    new THREE.MeshStandardMaterial({ color: '#3b2114', roughness: 0.2 }),
   );
   cocoaTop.rotation.x = -Math.PI / 2;
-  cocoaTop.position.y = 0.148;
-  const mugHandle = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.013, 8, 16), mugMat);
-  mugHandle.position.set(-0.082, 0.078, 0);
-  cocoaGroup.add(mug, cocoaTop, mugHandle);
+  cocoaTop.position.y = 0.146;
+  const handleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.076, 0.125, 0),
+    new THREE.Vector3(-0.128, 0.105, 0),
+    new THREE.Vector3(-0.128, 0.055, 0),
+    new THREE.Vector3(-0.074, 0.036, 0),
+  ]);
+  const mugHandle = new THREE.Mesh(new THREE.TubeGeometry(handleCurve, 12, 0.012, 7, false), mugMat);
+  // Striped candy-cane stirrer resting diagonally inside the hot cocoa mug!
+  const caneMat = new THREE.MeshStandardMaterial({ color: '#f5efe6', roughness: 0.35 });
+  const caneRedMat = new THREE.MeshStandardMaterial({ color: '#b51e34', roughness: 0.35 });
+  const stirrerGroup = new THREE.Group();
+  stirrerGroup.position.set(0.03, 0.145, -0.02);
+  stirrerGroup.rotation.z = -0.35;
+  stirrerGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.16, 7), caneMat));
+  for (const sy of [-0.03, 0.015, 0.055]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.016, 7), caneRedMat);
+    band.position.y = sy;
+    stirrerGroup.add(band);
+  }
+  const caneHook = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.008, 6, 12, Math.PI), caneRedMat);
+  caneHook.position.set(0.02, 0.08, 0);
+  stirrerGroup.add(caneHook);
+  cocoaGroup.add(mug, cocoaTop, mugHandle, stirrerGroup);
 
   const mallowMat = new THREE.MeshStandardMaterial({ color: '#faf6ef', roughness: 0.85 });
   const mallowGroup = new THREE.Group();
@@ -2231,8 +2811,10 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
     [0.025, 0.018],
     [-0.005, 0.03],
   ]) {
-    const mallow = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 8), mallowMat);
+    const mallow = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.01, 5, 8), mallowMat);
     mallow.position.set(mx, 0.156, mz);
+    mallow.rotation.z = Math.PI / 2;
+    mallow.rotation.y = mx * 14;
     mallowGroup.add(mallow);
   }
   cocoaGroup.add(mallowGroup);
@@ -2321,11 +2903,30 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
   cocoaGroup.add(cocoaHit);
   desk.add(cocoaGroup);
 
-  // Interactive Toggleable Emerald-Glass Brass Banker's Lamp!
-  const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.125, 0.05, 16), brassMat);
-  lampBase.position.set(0.56, 0.96, -0.2);
-  const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.38, 10), brassMat);
-  lampStem.position.set(0.56, 1.17, -0.2);
+  // Interactive Toggleable Emerald-Glass Brass Banker's Lamp with turned base & pull-chain!
+  const lampBase = new THREE.Mesh(
+    new THREE.LatheGeometry([
+      new THREE.Vector2(0, 0),
+      new THREE.Vector2(0.13, 0),
+      new THREE.Vector2(0.12, 0.028),
+      new THREE.Vector2(0.088, 0.052),
+      new THREE.Vector2(0.042, 0.068),
+      new THREE.Vector2(0, 0.068),
+    ], 18),
+    brassMat,
+  );
+  lampBase.position.set(0.56, 0.948, -0.2);
+  const lampStemCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.56, 1.0, -0.2),
+    new THREE.Vector3(0.56, 1.24, -0.22),
+    new THREE.Vector3(0.56, 1.38, -0.18),
+  ]);
+  const lampStem = new THREE.Mesh(new THREE.TubeGeometry(lampStemCurve, 12, 0.02, 8, false), brassMat);
+  const pullChain = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.12, 5), brassMat);
+  pullChain.position.set(0.49, 1.26, -0.18);
+  const pullBead = new THREE.Mesh(new THREE.SphereGeometry(0.011, 6, 6), brassMat);
+  pullBead.position.set(0.49, 1.195, -0.18);
+  desk.add(pullChain, pullBead);
   const lampShadeMat = new THREE.MeshStandardMaterial({
     color: '#185e43',
     emissive: '#227a52',
@@ -2817,6 +3418,13 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
       knitPinePBR.dispose();
       contactShadowTex.dispose();
       foilShimmerTex.dispose();
+      garlandMaps.map.dispose();
+      garlandMaps.normalMap.dispose();
+      garlandMaps.roughnessMap.dispose();
+      garlandGeo.dispose();
+      garlandMat.dispose();
+      garlandConeGeo.dispose();
+      garlandBowGeo.dispose();
       wallClock.faceTex.dispose();
       group.traverse((obj) => {
         if (obj instanceof THREE.Mesh || obj instanceof THREE.Points) {
