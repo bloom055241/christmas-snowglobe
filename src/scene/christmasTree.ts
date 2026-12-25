@@ -555,7 +555,7 @@ function buildSobelNormalMap(heightCanvas: HTMLCanvasElement, nSize = 256, stren
  * Dedicated A2 PURE DEEP-EMERALD Nordmann Fir Bough Texture (ZERO white/grey frost wash!).
  * Sumptuous velvety dark spruce shadows, warm reddish-brown bark twigs, and crisp waxy olive-emerald needle tips.
  */
-function createA2NordmannGreenMaps(highRes = true): {
+export function createA2NordmannGreenMaps(highRes = true): {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
@@ -744,7 +744,7 @@ function createA2NordmannGreenMaps(highRes = true): {
  * Follows the exact same central + lateral Nordmann fir shoots as the green spray,
  * creating soft fluffy snow drifts with feathered snow-frosted needle fringes at all edges.
  */
-function createA2NordmannSnowFrostMaps(): {
+export function createA2NordmannSnowFrostMaps(): {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
 } {
@@ -987,7 +987,7 @@ function createA2BottlebrushBoughGeometry(
  * Curved cupped powdery snow-mantle shell lofted cleanly above the upper crown
  * of each hero Nordmann fir branch (zero Z-fighting, lush green peeks around edges).
  */
-function createA2SnowRidgeGeometry(
+export function createA2SnowRidgeGeometry(
   width = 0.5,
   length = 0.62,
 ): THREE.BufferGeometry {
@@ -1274,7 +1274,7 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
 
   const isIndoor = realm === 'indoor';
   const trunkHeight = height * (isIndoor ? 0.14 : 0.16);
-  const canopyBase = isIndoor ? trunkHeight * 0.44 : height * 0.125;
+  const canopyBase = isIndoor ? height * 0.175 : height * 0.125;
   const canopyHeight = height - canopyBase;
 
   // 1. Fluted Tapered Pine Bark Trunk with Root Flare + Quilted Crimson-Gold Skirt Indoors
@@ -1418,11 +1418,12 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
       if (isIndoor) {
         const whorlRhythm = 0.92 + Math.sin(rIdx * 1.45 + b * 0.9) * 0.08;
         const radialStart = tierRadius * (0.32 + seededRand(seed + 1) * 0.28) * whorlRhythm;
-        const yOff = (seededRand(seed + 2) - 0.5) * (canopyHeight / ringCount) * 0.85;
+        let yOff = (seededRand(seed + 2) - 0.5) * (canopyHeight / ringCount) * 0.85;
+        if (rIdx <= 1) yOff = Math.max(0, yOff);
         const x = Math.cos(a) * radialStart;
         const z = Math.sin(a) * radialStart;
         const droopPitch =
-          THREE.MathUtils.lerp(0.32, -0.36, Math.pow(t, 0.82)) + (seededRand(seed + 3) - 0.5) * 0.16;
+          THREE.MathUtils.lerp(0.04, -0.36, Math.pow(t, 0.85)) + (seededRand(seed + 3) - 0.5) * 0.12;
         const roll = (seededRand(seed + 4) - 0.5) * 0.42;
         const lenScale =
           THREE.MathUtils.lerp(1.24, 0.3, Math.pow(t, 0.85)) *
@@ -1430,7 +1431,8 @@ export function createChristmasTree(options: ChristmasTreeOptions): ChristmasTre
           (0.86 + seededRand(seed + 5) * 0.3);
         const widScale =
           THREE.MathUtils.lerp(1.18, 0.36, Math.pow(t, 0.85)) *
-          (0.88 + seededRand(seed + 6) * 0.26);
+          (0.88 + seededRand(seed + 6) * 0.26) *
+          (rIdx === 0 ? 0.88 : 1.0);
         const shadeSeed = seededRand(seed + 7);
         tmpCol.copy(cDeep).lerp(cMid, shadeSeed * 0.78 + t * 0.22);
         if (shadeSeed > 0.62) tmpCol.lerp(cWarmLit, 0.26);

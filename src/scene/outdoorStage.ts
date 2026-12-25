@@ -1,14 +1,22 @@
 import * as THREE from 'three';
-import { createBotanicalPineBoughMaps, createVolumetricPineBoughGeometry } from './christmasTree';
 import {
+  createA2NordmannGreenMaps,
+  createA2NordmannSnowFrostMaps,
+  createA2SnowRidgeGeometry,
+  createBotanicalPineBoughMaps,
+  createVolumetricPineBoughGeometry,
+} from './christmasTree';
+import {
+  createB1BranchSnowDriftGeometry,
+  createB1ForestBoughGeometry,
+  createB1SpruceTrunkGeometry,
   createBeveledBoxGeometry,
   createGiftWrapTexture,
   createHollyLeafGeometry,
   createMeltedCandleGeometry,
-  createNordicFrostedAlpinePineGeometry,
-  createPineNeedleMicroMaps,
   createSatinBowGeometry,
   createSculptedPineconeGeometry,
+  createSpruceBarkMaps,
 } from './craftGeometry';
 
 export interface OutdoorStage {
@@ -815,72 +823,226 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     visualGroup.add(gift);
   }
 
-  // 5. Tall Slender Fairytale Nordic Frosted Alpine Pines (Reference B3, 3 seeded archetypes)
-  const pineMicroMaps = createPineNeedleMicroMaps();
-  const pineArchetypes = [1, 2, 3].map((s) =>
-    createNordicFrostedAlpinePineGeometry({
-      height: 2.52,
-      baseRadius: 0.62,
-      tiers: 8,
-      seed: s,
-      mobileOptimized: isMobile,
-    }),
-  );
-  const forestFoliageMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
+  // 5. Realistic 4-Draw-Call B1 Nordic Snowy Spruce Forest (Reference B1!)
+  const barkMaps = createSpruceBarkMaps();
+  const b1GreenMaps = createA2NordmannGreenMaps(!isMobile);
+  const b1FrostMaps = createA2NordmannSnowFrostMaps();
+  const treeH = 2.58;
+  const treeBaseR = 0.84;
+  const b1TrunkGeo = createB1SpruceTrunkGeometry(treeH, treeBaseR);
+  const b1BoughGeo = createB1ForestBoughGeometry(0.54, 0.68);
+  const b1FrostGeo = createA2SnowRidgeGeometry(0.54, 0.68);
+  const b1SnowDriftGeo = createB1BranchSnowDriftGeometry(0.54, 0.68);
+
+  const trunkMat = new THREE.MeshStandardMaterial({
+    map: barkMaps.map,
+    normalMap: barkMaps.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     vertexColors: true,
-    normalMap: pineMicroMaps.normalMap,
-    normalScale: new THREE.Vector2(0.62, 0.62),
-    roughnessMap: pineMicroMaps.roughnessMap,
-    roughness: 0.8,
-    metalness: 0.03,
-    emissive: new THREE.Color('#091b14'),
-    emissiveIntensity: 0.22,
+    roughness: 0.94,
   });
-  const forestSnowCapMat = new THREE.MeshStandardMaterial({
+  const forestGreenMat = new THREE.MeshStandardMaterial({
+    map: b1GreenMaps.map,
+    normalMap: b1GreenMaps.normalMap,
+    normalScale: new THREE.Vector2(0.82, 0.82),
+    roughnessMap: b1GreenMaps.roughnessMap,
+    vertexColors: true,
+    alphaTest: 0.4,
+    side: THREE.DoubleSide,
+    roughness: 0.78,
+    metalness: 0.02,
+    emissive: new THREE.Color('#091a12'),
+    emissiveIntensity: 0.24,
+  });
+  const forestFrostMat = new THREE.MeshStandardMaterial({
+    map: b1FrostMaps.map,
+    normalMap: b1FrostMaps.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    vertexColors: true,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+    roughness: 0.64,
+    metalness: 0.03,
+    emissive: new THREE.Color('#1d2f44'),
+    emissiveIntensity: 0.2,
+  });
+  const forestSnowDriftMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     vertexColors: true,
     normalMap: snowNormal,
-    normalScale: new THREE.Vector2(0.24, 0.24),
-    roughness: 0.58,
-    metalness: 0.04,
-    emissive: new THREE.Color('#192c42'),
-    emissiveIntensity: 0.16,
+    normalScale: new THREE.Vector2(0.26, 0.26),
+    roughness: 0.62,
+    metalness: 0.03,
+    emissive: new THREE.Color('#1b2d42'),
+    emissiveIntensity: 0.2,
   });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#3c2619', roughness: 0.94 });
 
-  // Harmoniously framed forest skyline (outside full 360° mobile & desktop camera orbit radius!)
+  // Harmoniously framed B1 spruce forest skyline (outside full 360° mobile & desktop camera orbit radius!)
   const treeCoords: Array<[number, number, number, number]> = [
-    [-12.8, -14.0, 4.3, 1.1],
-    [-9.2, -17.0, 3.6, 2.3],
-    [-15.8, -10.8, 3.9, 3.5],
-    [-6.6, -18.6, 3.0, 4.1],
-    [12.6, -14.2, 4.4, 4.7],
-    [9.2, -16.8, 3.5, 5.9],
-    [15.8, -10.6, 4.0, 7.1],
-    [6.8, -18.4, 3.1, 7.7],
-    [-18.4, -4.4, 4.2, 8.3],
-    [18.4, -4.6, 4.1, 9.5],
-    [-18.8, 3.4, 3.7, 10.7],
-    [18.8, 3.2, 3.8, 11.9],
-    [-16.8, 11.4, 4.0, 13.1],
-    [16.8, 11.2, 4.0, 14.3],
+    [-12.8, -14.0, 4.15, 1.1],
+    [-9.2, -17.0, 3.55, 2.3],
+    [-15.8, -10.8, 3.85, 3.5],
+    [-6.6, -18.6, 2.95, 4.1],
+    [12.6, -14.2, 4.25, 4.7],
+    [9.2, -16.8, 3.45, 5.9],
+    [15.8, -10.6, 3.9, 7.1],
+    [6.8, -18.4, 3.0, 7.7],
+    [-18.4, -4.4, 4.1, 8.3],
+    [18.4, -4.6, 3.95, 9.5],
+    [-18.8, 3.4, 3.6, 10.7],
+    [18.8, 3.2, 3.7, 11.9],
+    [-16.8, 11.4, 3.85, 13.1],
+    [16.8, 11.2, 3.85, 14.3],
   ];
 
-  treeCoords.forEach(([tx, tz, sc, seed], i) => {
-    const ty = snowY(tx, tz) - 0.06;
-    const arch = pineArchetypes[i % pineArchetypes.length];
-    const pine = new THREE.Group();
-    pine.position.set(tx, ty, tz);
-    pine.rotation.y = seed * 1.17;
-    pine.scale.setScalar(sc);
+  const trunkMatrices: THREE.Matrix4[] = [];
+  const greenSpecs: Array<{ m: THREE.Matrix4; c: THREE.Color }> = [];
+  const frostMatrices: THREE.Matrix4[] = [];
+  const driftMatrices: THREE.Matrix4[] = [];
 
-    const trunk = new THREE.Mesh(arch.trunkGeo, trunkMat);
-    const foliage = new THREE.Mesh(arch.foliageGeo, forestFoliageMat);
-    const snowCap = new THREE.Mesh(arch.snowGeo, forestSnowCapMat);
-    pine.add(trunk, foliage, snowCap);
-    visualGroup.add(pine);
+  const treeObj = new THREE.Object3D();
+  const branchObj = new THREE.Object3D();
+  const cBoughDeep = new THREE.Color('#9bc0a8');
+  const cBoughOuter = new THREE.Color('#cce6d4');
+
+  const whorlCount = isMobile ? 8 : 11;
+
+  treeCoords.forEach(([tx, tz, sc, seed], ti) => {
+    const ty = snowY(tx, tz) - 0.04;
+    treeObj.position.set(tx, ty, tz);
+    treeObj.rotation.set(0, seed * 1.17, 0);
+    treeObj.scale.setScalar(sc);
+    treeObj.updateMatrix();
+    trunkMatrices.push(treeObj.matrix.clone());
+
+    const pushBranch = (
+      lx: number,
+      ly: number,
+      lz: number,
+      rx: number,
+      ry: number,
+      rz: number,
+      sx: number,
+      sy: number,
+      sz: number,
+      tintMix: number,
+      addFrost: boolean,
+      addDrift: boolean,
+      driftScale = 1.0,
+    ) => {
+      branchObj.position.set(lx, ly, lz);
+      branchObj.rotation.set(rx, ry, rz, 'YXZ');
+      branchObj.scale.set(sx, sy, sz);
+      branchObj.updateMatrix();
+      const worldMat = new THREE.Matrix4().multiplyMatrices(treeObj.matrix, branchObj.matrix);
+      greenSpecs.push({
+        m: worldMat,
+        c: cBoughDeep.clone().lerp(cBoughOuter, tintMix),
+      });
+      if (addFrost) frostMatrices.push(worldMat.clone());
+      if (addDrift) {
+        branchObj.scale.set(sx * driftScale, sy * driftScale, sz * driftScale);
+        branchObj.updateMatrix();
+        driftMatrices.push(new THREE.Matrix4().multiplyMatrices(treeObj.matrix, branchObj.matrix));
+      }
+    };
+
+    for (let w = 0; w < whorlCount; w += 1) {
+      const t = w / (whorlCount - 1);
+      const y = THREE.MathUtils.lerp(0.145, 0.915, t) * treeH;
+      const bCount = Math.max(
+        4,
+        Math.round(THREE.MathUtils.lerp(isMobile ? 7 : 9, 4, Math.pow(t, 0.85))),
+      );
+
+      for (let b = 0; b < bCount; b += 1) {
+        const s = ti * 193 + w * 41 + b * 17 + 7;
+        const jA = (hash2(s, 1) - 0.5) * ((Math.PI * 1.15) / bCount);
+        const a = (b / bCount) * Math.PI * 2 + w * 0.68 + jA;
+        const reachVar = 0.78 + hash2(s, 2) * 0.46;
+        const yOff = (hash2(s, 3) - 0.5) * ((treeH * 0.76) / whorlCount) * 0.42;
+
+        let droopPitch: number;
+        if (t < 0.35) {
+          droopPitch = THREE.MathUtils.lerp(0.34, 0.2, t / 0.35);
+        } else if (t < 0.74) {
+          droopPitch = THREE.MathUtils.lerp(0.18, 0.02, (t - 0.35) / 0.39);
+        } else {
+          droopPitch = THREE.MathUtils.lerp(-0.04, -0.44, (t - 0.74) / 0.26);
+        }
+        droopPitch += (hash2(s, 4) - 0.5) * 0.14;
+        const roll = (hash2(s, 5) - 0.5) * 0.22;
+
+        const lenS = THREE.MathUtils.lerp(1.56, 0.38, Math.pow(t, 0.84)) * reachVar;
+        const widS = THREE.MathUtils.lerp(1.36, 0.4, Math.pow(t, 0.86)) * (0.86 + hash2(s, 6) * 0.28);
+        const rStart = 0.015 + (1 - t) * 0.03;
+
+        const snowRoll = hash2(s, 7);
+        const isSnowy = t < 0.35 ? snowRoll > 0.2 : t < 0.74 ? snowRoll > 0.18 : true;
+        const hasDrift = isSnowy && reachVar > 0.86;
+        const driftScale = t >= 0.74 ? 0.78 : 1.0;
+
+        pushBranch(
+          Math.cos(a) * rStart,
+          y + yOff,
+          Math.sin(a) * rStart,
+          droopPitch,
+          Math.atan2(Math.cos(a), Math.sin(a)),
+          roll,
+          widS,
+          1.0,
+          lenS,
+          hash2(s, 8),
+          isSnowy,
+          hasDrift,
+          driftScale,
+        );
+      }
+    }
+
+    // Iconic B1 slender upright frosted crown leader + 4 petite angled apex twigs
+    pushBranch(0, treeH * 0.915, 0, -1.48, 0, 0, 0.36, 0.9, 0.46, 0.85, true, false);
+    for (let k = 0; k < 4; k += 1) {
+      const a = (k / 4) * Math.PI * 2 + seed * 0.4;
+      pushBranch(
+        Math.cos(a) * 0.016,
+        treeH * 0.895,
+        Math.sin(a) * 0.016,
+        -1.12,
+        a,
+        0,
+        0.3,
+        0.85,
+        0.34,
+        0.78,
+        true,
+        true,
+        0.66,
+      );
+    }
   });
+
+  const trunkInst = new THREE.InstancedMesh(b1TrunkGeo, trunkMat, trunkMatrices.length);
+  trunkMatrices.forEach((m, i) => trunkInst.setMatrixAt(i, m));
+  trunkInst.instanceMatrix.needsUpdate = true;
+
+  const greenInst = new THREE.InstancedMesh(b1BoughGeo, forestGreenMat, greenSpecs.length);
+  greenSpecs.forEach((sp, i) => {
+    greenInst.setMatrixAt(i, sp.m);
+    greenInst.setColorAt(i, sp.c);
+  });
+  greenInst.instanceMatrix.needsUpdate = true;
+  if (greenInst.instanceColor) greenInst.instanceColor.needsUpdate = true;
+
+  const frostInst = new THREE.InstancedMesh(b1FrostGeo, forestFrostMat, frostMatrices.length);
+  frostMatrices.forEach((m, i) => frostInst.setMatrixAt(i, m));
+  frostInst.instanceMatrix.needsUpdate = true;
+
+  const driftInst = new THREE.InstancedMesh(b1SnowDriftGeo, forestSnowDriftMat, driftMatrices.length);
+  driftMatrices.forEach((m, i) => driftInst.setMatrixAt(i, m));
+  driftInst.instanceMatrix.needsUpdate = true;
+
+  visualGroup.add(trunkInst, greenInst, frostInst, driftInst);
 
   // 6. Unmistakable 5-Tier Centered Exterior Snowfall System (0% Off -> 45% Light -> 100% Cozy -> 155% Heavy -> 200% Blizzard!)
   const maxSnowCount = isMobile ? 3200 : 5800;
@@ -1013,16 +1175,21 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     dispose() {
       snowBump.dispose();
       snowNormal.dispose();
-      pineMicroMaps.normalMap.dispose();
-      pineMicroMaps.roughnessMap.dispose();
-      for (const arch of pineArchetypes) {
-        arch.trunkGeo.dispose();
-        arch.foliageGeo.dispose();
-        arch.snowGeo.dispose();
-      }
-      forestFoliageMat.dispose();
-      forestSnowCapMat.dispose();
+      barkMaps.map.dispose();
+      barkMaps.normalMap.dispose();
+      b1GreenMaps.map.dispose();
+      b1GreenMaps.normalMap.dispose();
+      b1GreenMaps.roughnessMap.dispose();
+      b1FrostMaps.map.dispose();
+      b1FrostMaps.normalMap.dispose();
+      b1TrunkGeo.dispose();
+      b1BoughGeo.dispose();
+      b1FrostGeo.dispose();
+      b1SnowDriftGeo.dispose();
       trunkMat.dispose();
+      forestGreenMat.dispose();
+      forestFrostMat.dispose();
+      forestSnowDriftMat.dispose();
       wreathMaps.map.dispose();
       wreathMaps.normalMap.dispose();
       wreathMaps.roughnessMap.dispose();

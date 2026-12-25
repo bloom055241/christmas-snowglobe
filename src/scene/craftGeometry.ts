@@ -536,65 +536,95 @@ function hashPine(n: number): number {
 }
 
 /**
- * Tileable fine chevron-ribbed pine needle micro-detail normalMap + waxy roughnessMap
- * so solid/sculpted 3D evergreen foliage catches directional light with tactile botanical grain.
+ * Tileable 256x256 dark furrowed Nordic spruce bark texture + Sobel normalMap
+ * with scaly vertical bark plates and deep shadowed fissures (matching Reference B1).
  */
-export function createPineNeedleMicroMaps(): {
+export function createSpruceBarkMaps(): {
+  map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
 } {
   const size = 256;
+  const cCanvas = document.createElement('canvas');
+  cCanvas.width = size;
+  cCanvas.height = size;
+  const cctx = cCanvas.getContext('2d')!;
+  cctx.fillStyle = '#2a1b12';
+  cctx.fillRect(0, 0, size, size);
+
   const hCanvas = document.createElement('canvas');
   hCanvas.width = size;
   hCanvas.height = size;
   const hctx = hCanvas.getContext('2d')!;
-  hctx.fillStyle = '#5c5c5c';
+  hctx.fillStyle = '#2c2c2c';
   hctx.fillRect(0, 0, size, size);
 
-  const rCanvas = document.createElement('canvas');
-  rCanvas.width = size;
-  rCanvas.height = size;
-  const rctx = rCanvas.getContext('2d')!;
-  rctx.fillStyle = '#d4d4d4';
-  rctx.fillRect(0, 0, size, size);
-
-  for (let i = 0; i < 460; i += 1) {
-    const s = i * 19.37;
+  // Overlapping vertical scaly spruce bark plates
+  for (let i = 0; i < 180; i += 1) {
+    const s = i * 31.7;
     const x = hashPine(s) * size;
     const y = hashPine(s + 1) * size;
-    const len = 16 + hashPine(s + 2) * 26;
-    const side = hashPine(s + 3) < 0.5 ? -1 : 1;
-    const angle = side * (0.24 + hashPine(s + 4) * 0.42);
-    const dx = Math.sin(angle) * len;
-    const dy = Math.cos(angle) * len;
-    const shade = 152 + Math.floor(hashPine(s + 5) * 94);
-    const rShade = 148 + Math.floor(hashPine(s + 6) * 34);
+    const w = 6 + hashPine(s + 2) * 14;
+    const h = 24 + hashPine(s + 3) * 56;
+    const shade = hashPine(s + 4);
+    const r = Math.round(THREE.MathUtils.lerp(46, 86, shade));
+    const g = Math.round(THREE.MathUtils.lerp(30, 58, shade));
+    const b = Math.round(THREE.MathUtils.lerp(20, 40, shade));
+    const hv = Math.round(THREE.MathUtils.lerp(115, 225, shade));
 
-    for (const ox of [-size, 0, size]) {
-      for (const oy of [-size, 0, size]) {
+    for (const oy of [-size, 0, size]) {
+      for (const ox of [-size, 0, size]) {
         const px = x + ox;
         const py = y + oy;
-        if (px < -30 || px > size + 30 || py < -30 || py > size + 30) continue;
+        if (px + w < 0 || px > size || py + h < 0 || py > size) continue;
+        cctx.fillStyle = `rgb(${r},${g},${b})`;
+        cctx.fillRect(px, py, w, h);
+        cctx.strokeStyle = 'rgba(18, 10, 6, 0.72)';
+        cctx.lineWidth = 1.6;
+        cctx.strokeRect(px, py, w, h);
 
-        hctx.strokeStyle = `rgb(${shade},${shade},${shade})`;
-        hctx.lineWidth = 2.3;
-        hctx.lineCap = 'round';
-        hctx.beginPath();
-        hctx.moveTo(px, py);
-        hctx.lineTo(px + dx, py + dy);
-        hctx.stroke();
-
-        rctx.strokeStyle = `rgb(${rShade},${rShade},${rShade})`;
-        rctx.lineWidth = 2.1;
-        rctx.lineCap = 'round';
-        rctx.beginPath();
-        rctx.moveTo(px, py);
-        rctx.lineTo(px + dx, py + dy);
-        rctx.stroke();
+        hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
+        hctx.fillRect(px, py, w, h);
+        hctx.strokeStyle = '#141414';
+        hctx.lineWidth = 2.0;
+        hctx.strokeRect(px, py, w, h);
       }
     }
   }
 
+  // Deep vertical bark furrows
+  for (let i = 0; i < 42; i += 1) {
+    const x = hashPine(i * 17.3 + 90) * size;
+    const lw = 1.2 + hashPine(i * 11.1) * 2.2;
+    cctx.strokeStyle = 'rgba(16, 9, 5, 0.8)';
+    cctx.lineWidth = lw;
+    cctx.beginPath();
+    cctx.moveTo(x, 0);
+    cctx.bezierCurveTo(
+      x + (hashPine(i + 2) - 0.5) * 14,
+      size * 0.35,
+      x + (hashPine(i + 4) - 0.5) * 14,
+      size * 0.7,
+      x,
+      size,
+    );
+    cctx.stroke();
+
+    hctx.strokeStyle = '#0c0c0c';
+    hctx.lineWidth = lw + 1;
+    hctx.beginPath();
+    hctx.moveTo(x, 0);
+    hctx.bezierCurveTo(
+      x + (hashPine(i + 2) - 0.5) * 14,
+      size * 0.35,
+      x + (hashPine(i + 4) - 0.5) * 14,
+      size * 0.7,
+      x,
+      size,
+    );
+    hctx.stroke();
+  }
+
+  // Sobel tangent normalMap
   const hData = hctx.getImageData(0, 0, size, size).data;
   const nCanvas = document.createElement('canvas');
   nCanvas.width = size;
@@ -607,14 +637,14 @@ export function createPineNeedleMicroMaps(): {
     const wy = ((y % size) + size) % size;
     return hData[(wy * size + wx) * 4] / 255;
   };
-  const strength = 2.25;
+  const strength = 2.6;
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const gx =
-        (sampleH(x + 1, y - 1) + 2 * sampleH(x + 1, y) + sampleH(x + 1, y + 1)) -
+        sampleH(x + 1, y - 1) + 2 * sampleH(x + 1, y) + sampleH(x + 1, y + 1) -
         (sampleH(x - 1, y - 1) + 2 * sampleH(x - 1, y) + sampleH(x - 1, y + 1));
       const gy =
-        (sampleH(x - 1, y + 1) + 2 * sampleH(x, y + 1) + sampleH(x + 1, y + 1)) -
+        sampleH(x - 1, y + 1) + 2 * sampleH(x, y + 1) + sampleH(x + 1, y + 1) -
         (sampleH(x - 1, y - 1) + 2 * sampleH(x, y - 1) + sampleH(x + 1, y - 1));
       const nx = -gx * strength;
       const ny = -gy * strength;
@@ -629,388 +659,293 @@ export function createPineNeedleMicroMaps(): {
   }
   nctx.putImageData(nImg, 0, 0);
 
+  const map = new THREE.CanvasTexture(cCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 4);
+  map.anisotropy = 4;
+
   const normalMap = new THREE.CanvasTexture(nCanvas);
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.RepeatWrapping;
-  normalMap.repeat.set(2, 2);
+  normalMap.repeat.set(2, 4);
+  normalMap.anisotropy = 4;
 
-  const roughnessMap = new THREE.CanvasTexture(rCanvas);
-  roughnessMap.wrapS = THREE.RepeatWrapping;
-  roughnessMap.wrapT = THREE.RepeatWrapping;
-  roughnessMap.repeat.set(2, 2);
-
-  return { normalMap, roughnessMap };
+  return { map, normalMap };
 }
 
 /**
- * Tall slender fairytale Nordic frosted alpine pine tree geometry (matching Reference B3):
- * - 8 gracefully concave-flaring drooping evergreen tiers with feathered 3-sub-frond needle hems
- * - Billowy 3D overhanging rounded snow blanket ledges draping EVERY single tier (not just the tip)
- * - Tall slender snow-hooded crown spire at the apex
- * - Furrowed tapered alpine bark trunk clearly exposed beneath the lowest boughs
+ * Realistic tapered Nordic spruce trunk with organic root flare, subtle bark flutes,
+ * slight natural lean, and 3 small bare lower dead-wood twigs (matching Reference B1).
  */
-export function createNordicFrostedAlpinePineGeometry(options: {
-  height: number;
-  baseRadius: number;
-  tiers?: number;
-  seed?: number;
-  mobileOptimized?: boolean;
-}): {
-  foliageGeo: THREE.BufferGeometry;
-  snowGeo: THREE.BufferGeometry;
-  trunkGeo: THREE.BufferGeometry;
-} {
-  const { height, baseRadius, tiers = 8, seed = 1, mobileOptimized = false } = options;
-
-  // 1. Furrowed tapered bark trunk with gentle root flare (~13.5% visible below lowest boughs)
+export function createB1SpruceTrunkGeometry(
+  height: number,
+  baseRadius: number,
+): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
   const trunkPts = [
     new THREE.Vector2(0, 0),
-    new THREE.Vector2(baseRadius * 0.165, 0),
-    new THREE.Vector2(baseRadius * 0.132, height * 0.045),
-    new THREE.Vector2(baseRadius * 0.105, height * 0.11),
-    new THREE.Vector2(baseRadius * 0.092, height * 0.16),
-    new THREE.Vector2(baseRadius * 0.052, height * 0.56),
-    new THREE.Vector2(0, height * 0.56),
+    new THREE.Vector2(baseRadius * 0.145, 0),
+    new THREE.Vector2(baseRadius * 0.102, height * 0.045),
+    new THREE.Vector2(baseRadius * 0.072, height * 0.12),
+    new THREE.Vector2(baseRadius * 0.058, height * 0.28),
+    new THREE.Vector2(baseRadius * 0.042, height * 0.52),
+    new THREE.Vector2(baseRadius * 0.025, height * 0.76),
+    new THREE.Vector2(baseRadius * 0.015, height * 0.93),
+    new THREE.Vector2(0, height * 0.93),
   ];
-  const trunkGeo = new THREE.LatheGeometry(trunkPts, 12);
-  const tPos = trunkGeo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < tPos.count; i += 1) {
-    const px = tPos.getX(i);
-    const py = tPos.getY(i);
-    const pz = tPos.getZ(i);
+  const lathe = new THREE.LatheGeometry(trunkPts, 12);
+  const pos = lathe.attributes.position as THREE.BufferAttribute;
+  const col = new Float32Array(pos.count * 3);
+  const cDark = new THREE.Color('#6e5a4c');
+  const cMid = new THREE.Color('#b8a494');
+  const tmp = new THREE.Color();
+
+  for (let i = 0; i < pos.count; i += 1) {
+    let px = pos.getX(i);
+    const py = pos.getY(i);
+    let pz = pos.getZ(i);
+    const tf = py / Math.max(0.001, height);
     const r = Math.hypot(px, pz);
-    if (r > 0.002) {
+    if (r > 0.001) {
       const a = Math.atan2(pz, px);
-      const furrow = Math.sin(a * 7 + seed * 1.9 + py * 4.5) * 0.008 * baseRadius;
-      const scale = (r + furrow) / r;
-      tPos.setX(i, px * scale);
-      tPos.setZ(i, pz * scale);
+      const flute = Math.sin(a * 6 + py * 3.8) * 0.006 * baseRadius * (1 - tf * 0.7);
+      const s = (r + flute) / r;
+      px *= s;
+      pz *= s;
     }
+    // Subtle natural organic trunk sway
+    px += Math.sin(tf * Math.PI * 1.15) * baseRadius * 0.022;
+    pz += Math.sin(tf * Math.PI * 0.85) * baseRadius * 0.012;
+    pos.setXYZ(i, px, py, pz);
+
+    const baseAO = 1 - THREE.MathUtils.smoothstep(tf, 0.0, 0.06);
+    const topAO = THREE.MathUtils.smoothstep(tf, 0.35, 0.85);
+    tmp.copy(cMid).lerp(cDark, Math.max(baseAO * 0.72, topAO * 0.55));
+    col[i * 3] = tmp.r;
+    col[i * 3 + 1] = tmp.g;
+    col[i * 3 + 2] = tmp.b;
   }
-  trunkGeo.computeVertexNormals();
+  lathe.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  lathe.computeVertexNormals();
+  parts.push(lathe.toNonIndexed());
+  lathe.dispose();
 
-  // 2. Overlapping feathered evergreen bough tiers + thick rounded 3D snow ledges on EVERY tier
-  const fPos: number[] = [];
-  const fUv: number[] = [];
-  const fCol: number[] = [];
-  const fIdx: number[] = [];
-  let fVertOffset = 0;
+  // 3 tiny bare lower dead-wood twigs poking subtly from the lower trunk (authentic B1 detail!)
+  const twigSpecs: Array<[number, number, number, number]> = [
+    [0.105, 0.65, 1.32, 0.16],
+    [0.135, 2.75, 1.24, 0.19],
+    [0.165, 4.55, 1.18, 0.15],
+  ];
+  for (const [yFrac, az, pitch, lenFrac] of twigSpecs) {
+    const twig = new THREE.CylinderGeometry(baseRadius * 0.005, baseRadius * 0.012, baseRadius * lenFrac, 5);
+    twig.translate(0, baseRadius * lenFrac * 0.5, 0);
+    twig.rotateX(pitch);
+    twig.rotateY(az);
+    twig.translate(0, height * yFrac, 0);
+    const tni = twig.toNonIndexed();
+    twig.dispose();
+    const tc = new Float32Array(tni.attributes.position.count * 3);
+    for (let i = 0; i < tni.attributes.position.count; i += 1) {
+      tc[i * 3] = cDark.r;
+      tc[i * 3 + 1] = cDark.g;
+      tc[i * 3 + 2] = cDark.b;
+    }
+    tni.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+    parts.push(tni);
+  }
 
-  const sPos: number[] = [];
-  const sUv: number[] = [];
-  const sCol: number[] = [];
-  const sIdx: number[] = [];
-  let sVertOffset = 0;
+  return mergeGeometriesSimple(parts);
+}
 
-  // B3 Nordic spruce palette (rich deep pine under-tiers -> frosted moonlight feather tips)
-  const cShadowCollar = new THREE.Color('#0b2217');
-  const cValley = new THREE.Color('#113423');
-  const cMidGreen = new THREE.Color('#1c4d35');
-  const cFrondRidge = new THREE.Color('#2f6e4e');
-  const cFrostTip = new THREE.Color('#7ea89d');
-  const cUnderside = new THREE.Color('#091b12');
+/**
+ * Lightweight 6-fin intersecting curved 3D volumetric spruce bough geometry
+ * (matching exact curve arch of `createA2SnowRidgeGeometry` without twig tube overhead!).
+ */
+export function createB1ForestBoughGeometry(
+  width = 0.54,
+  length = 0.68,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let vOffset = 0;
 
-  // B3 3D snow ledge shading palette (glacial AO shadow crease -> crisp moonlit white crest -> soft blue lip)
-  const cSnowCrease = new THREE.Color('#88a7c7');
-  const cSnowShoulder = new THREE.Color('#cfe2f4');
-  const cSnowCrest = new THREE.Color('#f4f9ff');
-  const cSnowPeak = new THREE.Color('#f8fcff');
-  const cSnowBrow = new THREE.Color('#e4f0fb');
-  const cSnowLip = new THREE.Color('#a4c1de');
-  const cSnowTuck = new THREE.Color('#7f9dbc');
-  const tmpCol = new THREE.Color();
+  const addCurvedFin = (
+    rollZ: number,
+    pitchX: number,
+    yawY: number,
+    wScale: number,
+    lScale: number,
+    yShift: number,
+    tipCurl: number,
+  ) => {
+    const segX = 2;
+    const segZ = 3;
+    const w = width * wScale;
+    const len = length * lScale;
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitchX, yawY, rollZ, 'YXZ'));
+    const v = new THREE.Vector3();
+    const n = new THREE.Vector3();
 
-  // Shared helper computing exact point on tier's feathered evergreen surface
-  const evalTierSurface = (
-    u: number,
-    theta: number,
-    sNorm: number,
-    tierR: number,
-    yTop: number,
-    yBot: number,
-    lobes: number,
-    lobeVar: number,
-  ): { r: number; y: number; ridge: number; frond: number } => {
-    const wave = 0.5 + 0.5 * Math.cos(lobes * (sNorm * Math.PI * 2));
-    const ridge = Math.pow(wave, 1.32);
-    const frondWave = 0.5 + 0.5 * Math.cos(lobes * 3 * (sNorm * Math.PI * 2) + 0.4);
-    const frond = Math.pow(frondWave, 1.4);
+    for (let iz = 0; iz <= segZ; iz += 1) {
+      const tz = iz / segZ;
+      for (let ix = 0; ix <= segX; ix += 1) {
+        const tx = ix / segX;
+        const sx = (tx - 0.5) * w;
+        const sz = tz * len;
+        const archY =
+          Math.sin(tz * Math.PI) * 0.045 * len -
+          Math.pow(tz, 2.0) * 0.125 * len +
+          Math.pow(tz, 4.0) * tipCurl * len;
+        const cupY = -Math.abs(tx - 0.5) * 0.08 * w;
 
-    // Concave flaring alpine spire skirt (sweeps gently outward near the drooping hem)
-    const flare = Math.pow(u, 0.84) + 0.24 * Math.pow(u, 2.35);
-    const primaryLobe = 0.72 + 0.34 * ridge;
-    const hemFeatherMask = THREE.MathUtils.smoothstep(u, 0.52, 0.96);
-    const frondExt = 1.0 + (frond - 0.38) * 0.14 * hemFeatherMask;
-    const r = Math.max(0.002, tierR * flare * primaryLobe * lobeVar * frondExt);
+        v.set(sx, archY + cupY + yShift, sz).applyQuaternion(q);
+        positions.push(v.x, v.y, v.z);
 
-    const tierH = yTop - yBot;
-    const hemDroop = Math.pow(u, 2.0) * tierH * 0.24 * (ridge - 0.32);
-    const frondDroop = hemFeatherMask * tierH * 0.065 * (frond - 0.4);
-    const y = THREE.MathUtils.lerp(yTop, yBot, Math.pow(u, 0.9)) - hemDroop - frondDroop;
+        n.set((tx - 0.5) * 0.58, 0.84, tz * 0.42).normalize().applyQuaternion(q);
+        normals.push(n.x, n.y, n.z);
 
-    void theta;
-    return { r, y, ridge, frond };
+        uvs.push(tx, tz);
+
+        const edgeBoost = Math.abs(tx - 0.5) * 0.16;
+        const ao = THREE.MathUtils.clamp(0.46 + tz * 0.48 + edgeBoost, 0.44, 1.0);
+        colors.push(ao * 0.96, ao * 1.0, ao * 0.95);
+      }
+    }
+
+    const row = segX + 1;
+    for (let iz = 0; iz < segZ; iz += 1) {
+      for (let ix = 0; ix < segX; ix += 1) {
+        const a = vOffset + iz * row + ix;
+        const b = a + 1;
+        const c = a + row;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+    vOffset += (segX + 1) * (segZ + 1);
   };
 
-  for (let k = 0; k < tiers; k += 1) {
-    const tf = tiers > 1 ? k / (tiers - 1) : 0;
-    const isTop = k === tiers - 1;
-    const yTop = THREE.MathUtils.lerp(height * 0.3, height * 0.9, tf);
-    const yBot = THREE.MathUtils.lerp(height * 0.115, height * 0.78, tf);
-    const tierR = baseRadius * (1.0 - Math.pow(tf, 0.78) * 0.76);
-    const lobes = Math.round(9 - tf * 3);
-    const segsPerLobe = mobileOptimized ? 6 : 8;
-    const segsS = lobes * segsPerLobe;
-    const phase = k * (Math.PI / lobes) * 1.15 + seed * 1.43;
+  // Exact match to A2 branch arch so `createA2SnowRidgeGeometry` and `createB1BranchSnowDriftGeometry` sit flush!
+  addCurvedFin(0, 0.03, 0, 1.06, 1.02, 0.006, 0.068);
+  addCurvedFin(0.72, -0.04, 0.12, 0.88, 0.94, 0.008, 0.048);
+  addCurvedFin(-0.72, -0.04, -0.12, 0.88, 0.94, 0.008, 0.048);
+  addCurvedFin(1.48, 0.01, 0.0, 0.48, 0.88, -0.022, 0.044);
+  addCurvedFin(1.15, -0.1, 0.06, 0.68, 0.82, -0.012, 0.032);
+  addCurvedFin(-1.15, -0.1, -0.06, 0.68, 0.82, -0.012, 0.032);
 
-    const lobeVars: number[] = [];
-    for (let l = 0; l < lobes; l += 1) {
-      lobeVars.push(0.9 + hashPine(seed * 73 + k * 19 + l * 7) * 0.22);
-    }
-    const sampleLobeVar = (sNorm: number): number => {
-      const f = sNorm * lobes;
-      const i0 = Math.floor(f) % lobes;
-      const i1 = (i0 + 1) % lobes;
-      const t = f - Math.floor(f);
-      const st = t * t * (3 - 2 * t);
-      return THREE.MathUtils.lerp(lobeVars[i0], lobeVars[i1], st);
-    };
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  return geo;
+}
 
-    // --- Evergreen Feathered Tier ---
-    const ringsV = 10; // 0=inner collar, 1..7=flaring skirt, 8=underside tuck, 9=inner base
-    const cols = segsS + 1;
-    const tierH = yTop - yBot;
+/**
+ * Contoured natural 3-forked curved 3D snow-drift blanket resting atop a drooping
+ * Nordic spruce bough (matching Reference B1 — organic elongated branch snow drifts, zero eggs/blobs!).
+ */
+export function createB1BranchSnowDriftGeometry(
+  width = 0.54,
+  length = 0.68,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+  let vOffset = 0;
 
-    for (let v = 0; v < ringsV; v += 1) {
-      for (let s = 0; s <= segsS; s += 1) {
-        const sNorm = (s % segsS) / segsS;
-        const theta = sNorm * Math.PI * 2 + phase;
-        const lobeVar = sampleLobeVar(sNorm);
+  const cRim = new THREE.Color('#8ea9c7');
+  const cMid = new THREE.Color('#d4e4f4');
+  const cCrest = new THREE.Color('#f4f9ff');
+  const tmp = new THREE.Color();
 
-        let r = 0;
-        let y = yTop;
-        let uvV = 0;
+  const boughArchAt = (sz: number): number => {
+    const tz = THREE.MathUtils.clamp(sz / length, 0, 1);
+    return (
+      Math.sin(tz * Math.PI) * 0.045 * length -
+      Math.pow(tz, 2.0) * 0.125 * length +
+      Math.pow(tz, 4.0) * 0.068 * length
+    );
+  };
 
-        if (v === 0) {
-          r = tierR * 0.24;
-          y = yTop + tierH * 0.04;
-          uvV = 0;
-          tmpCol.copy(cShadowCollar);
-        } else if (v <= 7) {
-          const u = v / 7;
-          const pt = evalTierSurface(u, theta, sNorm, tierR, yTop, yBot, lobes, lobeVar);
-          r = pt.r;
-          y = pt.y;
-          uvV = u * 1.6;
+  const addSnowDriftRibbon = (
+    yaw: number,
+    zStart: number,
+    segLen: number,
+    maxW: number,
+    maxH: number,
+    yBaseOffset: number,
+    xShift: number,
+  ) => {
+    const lenSegs = 6; // 7 stations along the snow ribbon
+    const crossSegs = 6; // 7 cross-section verts wrapping from left tucked edge over dome to right tucked edge
+    const cosY = Math.cos(yaw);
+    const sinY = Math.sin(yaw);
+    const cols = crossSegs + 1;
 
-          tmpCol.copy(cValley).lerp(cMidGreen, THREE.MathUtils.smoothstep(pt.ridge, 0.14, 0.72));
-          if (u > 0.45) {
-            const frondLift =
-              THREE.MathUtils.smoothstep(pt.ridge * 0.65 + pt.frond * 0.35, 0.42, 0.96) *
-              THREE.MathUtils.smoothstep(u, 0.45, 0.95);
-            tmpCol.lerp(cFrondRidge, frondLift * 0.88);
-          }
-          if (u > 0.85) {
-            const frostMask =
-              THREE.MathUtils.smoothstep(u, 0.85, 1.0) * (0.55 + pt.frond * 0.45);
-            tmpCol.lerp(cFrostTip, frostMask * 0.32);
-          }
-          if (!isTop && u < 0.36) {
-            tmpCol.lerp(cShadowCollar, (1 - u / 0.36) * 0.74);
-          }
-        } else if (v === 8) {
-          const hem = evalTierSurface(1.0, theta, sNorm, tierR, yTop, yBot, lobes, lobeVar);
-          r = hem.r * 0.72;
-          y = hem.y + tierH * 0.085;
-          uvV = 1.75;
-          tmpCol.copy(cUnderside);
-        } else {
-          r = 0;
-          y = yBot + tierH * 0.22;
-          uvV = 1.9;
-          tmpCol.copy(cUnderside);
-        }
+    for (let il = 0; il <= lenSegs; il += 1) {
+      const tz = il / lenSegs; // 0..1 along ribbon
+      const wEnv = Math.sin(Math.pow(tz, 0.72) * Math.PI) * (0.88 + 0.16 * Math.sin(tz * 7.5));
+      const hEnv = Math.sin(Math.pow(tz, 0.78) * Math.PI) * (0.86 + 0.2 * Math.cos(tz * 6.2));
+      const localZ = tz * segLen;
 
-        fPos.push(Math.cos(theta) * r, y, Math.sin(theta) * r);
-        fUv.push(sNorm * lobes * 1.4, uvV);
-        fCol.push(tmpCol.r, tmpCol.g, tmpCol.b);
+      for (let ix = 0; ix <= crossSegs; ix += 1) {
+        const tx = ix / crossSegs; // 0 left under -> 0.5 crest -> 1 right under
+        const angle = (tx - 0.5) * Math.PI; // -PI/2 .. +PI/2
+        const halfW = maxW * 0.5 * Math.max(0.06, wEnv);
+        const h = maxH * Math.max(0.04, hEnv);
+
+        // Gently wrap underneath at left/right rim so the snow drift looks plump and seated
+        const localX = Math.sin(angle) * halfW;
+        const rimDrop = ix === 0 || ix === crossSegs ? -h * 0.18 : 0;
+        const localY = Math.cos(angle) * h + rimDrop;
+
+        // Rotate ribbon offset around its root at (xShift, zStart)
+        const wx = xShift + localX * cosY + localZ * sinY;
+        const wz = zStart - localX * sinY + localZ * cosY;
+        const wy = boughArchAt(wz) + yBaseOffset + localY;
+
+        positions.push(wx, wy, wz);
+
+        const crestFactor = Math.max(0, Math.cos(angle));
+        if (crestFactor < 0.45) tmp.copy(cRim).lerp(cMid, crestFactor / 0.45);
+        else tmp.copy(cMid).lerp(cCrest, (crestFactor - 0.45) / 0.55);
+        colors.push(tmp.r, tmp.g, tmp.b);
       }
     }
 
-    for (let v = 0; v < ringsV - 1; v += 1) {
-      for (let s = 0; s < segsS; s += 1) {
-        const a = fVertOffset + v * cols + s;
+    // Verified upward-and-outward winding: (+tx) x (+tz) points UP (+Y) -> (a, c, b), (b, c, d)
+    // Wait: localX goes - to +, localZ goes 0 to +len -> dP/dtx = (+1, 0, 0), dP/dtz = (0, 0, +1)
+    // (+X) x (+Z) = (0, -1, 0) downward! So (+Z) x (+X) = +Y upward -> (a, c, b), (b, c, d)!
+    for (let il = 0; il < lenSegs; il += 1) {
+      for (let ix = 0; ix < crossSegs; ix += 1) {
+        const a = vOffset + il * cols + ix;
         const b = a + 1;
         const c = a + cols;
         const d = c + 1;
-        fIdx.push(a, b, c, b, d, c);
+        indices.push(a, c, b, b, c, d);
       }
     }
-    fVertOffset += ringsV * cols;
+    vOffset += (lenSegs + 1) * cols;
+  };
 
-    // --- Billowy 3D Rounded Snow Ledge Draping EVERY Single Tier (p = 0..6) ---
-    const pCount = 7;
-    const snowThick = tierR * (0.12 + (isTop ? 0.03 : 0));
+  // 1. Central main spruce bough snow drift
+  addSnowDriftRibbon(0, 0.12 * length, 0.74 * length, width * 0.42, width * 0.135, width * 0.048, 0);
+  // 2. Left lateral fork snow drift
+  addSnowDriftRibbon(0.52, 0.24 * length, 0.5 * length, width * 0.3, width * 0.1, width * 0.036, width * 0.04);
+  // 3. Right lateral fork snow drift
+  addSnowDriftRibbon(-0.52, 0.24 * length, 0.5 * length, width * 0.3, width * 0.1, width * 0.036, -width * 0.04);
 
-    for (let p = 0; p < pCount; p += 1) {
-      for (let s = 0; s <= segsS; s += 1) {
-        const sNorm = (s % segsS) / segsS;
-        const theta = sNorm * Math.PI * 2 + phase;
-        const lobeVar = sampleLobeVar(sNorm);
-        const wave = 0.5 + 0.5 * Math.cos(lobes * (sNorm * Math.PI * 2));
-        const ridge = Math.pow(wave, 1.32);
-        // Smooth secondary drift billow so snow shelves look organically sculpted, never rigid!
-        const driftWave = 0.92 + 0.14 * Math.sin(lobes * 2 * (sNorm * Math.PI * 2) + k * 1.7 + seed);
-        // Keep ~35-42% feathery dark-green pine needle fringe cleanly visible beneath every snow ledge (matching B3!)
-        const uEdge = THREE.MathUtils.clamp(0.58 + 0.14 * ridge + (driftWave - 1.0) * 0.16, 0.55, 0.74);
-
-        let u = 0.16;
-        let rOff = 0;
-        let yOff = 0;
-        let uvV = 0;
-
-        switch (p) {
-          case 0: // tucked inside upper collar shadow
-            u = 0.14;
-            rOff = -0.01 * tierR;
-            yOff = 0.0;
-            uvV = 0.0;
-            tmpCol.copy(cSnowCrease);
-            break;
-          case 1: // emerging shoulder
-            u = 0.25;
-            rOff = 0.022 * tierR;
-            yOff = snowThick * 0.44 * driftWave;
-            uvV = 0.22;
-            tmpCol.copy(cSnowShoulder);
-            break;
-          case 2: // upper plush swell
-            u = 0.41;
-            rOff = 0.036 * tierR;
-            yOff = snowThick * 0.78 * driftWave;
-            uvV = 0.48;
-            tmpCol.copy(cSnowCrest);
-            break;
-          case 3: // outer pillow peak
-            u = THREE.MathUtils.lerp(0.46, uEdge - 0.05, 0.8);
-            rOff = 0.048 * tierR;
-            yOff = snowThick * 0.88 * driftWave;
-            uvV = 0.72;
-            tmpCol.copy(cSnowPeak);
-            break;
-          case 4: // rounded snow-ledge brow
-            u = uEdge;
-            rOff = 0.054 * tierR;
-            yOff = snowThick * 0.58 * driftWave;
-            uvV = 0.88;
-            tmpCol.copy(cSnowBrow);
-            break;
-          case 5: // lower curved snow overhang lip
-            u = uEdge + 0.022;
-            rOff = 0.03 * tierR;
-            yOff = snowThick * 0.16 * driftWave;
-            uvV = 1.0;
-            tmpCol.copy(cSnowLip);
-            break;
-          default: // clean inner tuck back into green foliage
-            u = uEdge - 0.05;
-            rOff = -0.018 * tierR;
-            yOff = -0.008 * tierR;
-            uvV = 1.1;
-            tmpCol.copy(cSnowTuck);
-            break;
-        }
-
-        const basePt = evalTierSurface(
-          THREE.MathUtils.clamp(u, 0.08, 0.96),
-          theta,
-          sNorm,
-          tierR,
-          yTop,
-          yBot,
-          lobes,
-          lobeVar,
-        );
-        const rr = Math.max(0.002, basePt.r + rOff);
-        const yy = basePt.y + yOff;
-
-        sPos.push(Math.cos(theta) * rr, yy, Math.sin(theta) * rr);
-        sUv.push(sNorm * lobes * 1.2, uvV);
-        sCol.push(tmpCol.r, tmpCol.g, tmpCol.b);
-      }
-    }
-
-    for (let p = 0; p < pCount - 1; p += 1) {
-      for (let s = 0; s < segsS; s += 1) {
-        const a = sVertOffset + p * cols + s;
-        const b = a + 1;
-        const c = a + cols;
-        const d = c + 1;
-        sIdx.push(a, b, c, b, d, c);
-      }
-    }
-    sVertOffset += pCount * cols;
-  }
-
-  // 3. Tall Slender Snow-Hooded Crown Spire (matching B3's iconic graceful snow-tipped peak!)
-  const spireLobes = 6;
-  const spireSegs = spireLobes * (mobileOptimized ? 5 : 7);
-  const spireCols = spireSegs + 1;
-  const spireRings = 9;
-  const spireTopY = height * 1.03;
-  const spireBotY = height * 0.855;
-  const spireBaseR = baseRadius * 0.215;
-
-  for (let v = 0; v < spireRings; v += 1) {
-    const u = v / (spireRings - 1); // 0 apex -> 1 scalloped hem
-    for (let s = 0; s <= spireSegs; s += 1) {
-      const sNorm = (s % spireSegs) / spireSegs;
-      const theta = sNorm * Math.PI * 2 + seed * 1.43;
-      const scallop = 0.5 + 0.5 * Math.cos(spireLobes * (sNorm * Math.PI * 2));
-      const sr =
-        v === 0
-          ? 0
-          : v === spireRings - 1
-            ? spireBaseR * (0.76 + 0.24 * scallop) * 0.72
-            : spireBaseR * (Math.pow(u, 0.86) + 0.14 * u * u) * (0.78 + 0.28 * scallop);
-      const sy =
-        v === spireRings - 1
-          ? spireBotY + (spireTopY - spireBotY) * 0.08
-          : THREE.MathUtils.lerp(spireTopY, spireBotY, Math.pow(u, 0.88)) -
-            Math.pow(u, 2.2) * (spireTopY - spireBotY) * 0.16 * (scallop - 0.35);
-
-      sPos.push(Math.cos(theta) * sr, sy, Math.sin(theta) * sr);
-      sUv.push(sNorm * 3.0, u * 1.4);
-      if (v === spireRings - 1) tmpCol.copy(cSnowTuck);
-      else if (u < 0.45) tmpCol.copy(cSnowPeak);
-      else if (u < 0.82) tmpCol.copy(cSnowCrest).lerp(cSnowBrow, (u - 0.45) / 0.37);
-      else tmpCol.copy(cSnowLip);
-      sCol.push(tmpCol.r, tmpCol.g, tmpCol.b);
-    }
-  }
-  for (let v = 0; v < spireRings - 1; v += 1) {
-    for (let s = 0; s < spireSegs; s += 1) {
-      const a = sVertOffset + v * spireCols + s;
-      const b = a + 1;
-      const c = a + spireCols;
-      const d = c + 1;
-      sIdx.push(a, b, c, b, d, c);
-    }
-  }
-
-  const foliageGeo = new THREE.BufferGeometry();
-  foliageGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
-  foliageGeo.setAttribute('uv', new THREE.Float32BufferAttribute(fUv, 2));
-  foliageGeo.setAttribute('color', new THREE.Float32BufferAttribute(fCol, 3));
-  foliageGeo.setIndex(fIdx);
-  foliageGeo.computeVertexNormals();
-
-  const snowGeo = new THREE.BufferGeometry();
-  snowGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
-  snowGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
-  snowGeo.setAttribute('color', new THREE.Float32BufferAttribute(sCol, 3));
-  snowGeo.setIndex(sIdx);
-  snowGeo.computeVertexNormals();
-
-  return { foliageGeo, snowGeo, trunkGeo };
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }

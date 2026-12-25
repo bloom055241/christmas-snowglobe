@@ -2581,18 +2581,21 @@ export function createIndoorCabin(isMobile = false): IndoorCabin {
   }
 
   const gifts = createGiftBoxCollection('indoor', [
-    { position: [-2.75, 0.025, -1.6], size: [0.48, 0.36, 0.44], rotationY: 0.28, wrapColor: '#8e2234', ribbonColor: '#dfb872' },
-    { position: [-3.42, 0.025, -1.3], size: [0.42, 0.44, 0.42], rotationY: -0.35, wrapColor: '#1b473a', ribbonColor: '#e5c689' },
-    { position: [-4.15, 0.025, -1.55], size: [0.50, 0.32, 0.40], rotationY: 0.45, wrapColor: '#d9ccb6', ribbonColor: '#9b2436' },
-    { position: [-2.95, 0.025, -2.95], size: [0.40, 0.34, 0.40], rotationY: 0.12, wrapColor: '#24476e', ribbonColor: '#dfb872' },
-    { position: [-4.18, 0.025, -2.75], size: [0.40, 0.38, 0.36], rotationY: -0.2, wrapColor: '#8d5932', ribbonColor: '#f0d8a8' },
-    { position: [-3.58, 0.025, -3.28], size: [0.44, 0.30, 0.38], rotationY: 0.5, wrapColor: '#7a1c2b', ribbonColor: '#f0d8a8' },
-    { position: [-2.52, 0.025, -2.28], size: [0.38, 0.28, 0.36], rotationY: -0.42, wrapColor: '#7a1c2b', ribbonColor: '#e0bc74' },
-    { position: [-4.52, 0.025, -2.18], size: [0.44, 0.26, 0.40], rotationY: 0.22, wrapColor: '#1a4235', ribbonColor: '#dfb872' },
+    // 5 inner gifts seated flush atop the crimson tree skirt (y = 0.074), evenly spaced around r = 0.88m
+    // (clear of trunk r <= 0.26m, lowest boughs y >= 0.46m, and train inner edge r >= 1.42m!)
+    { position: [-2.72, 0.074, -2.05], size: [0.38, 0.28, 0.36], rotationY: 0.28, wrapColor: '#8e2234', ribbonColor: '#dfb872' },
+    { position: [-3.56, 0.074, -1.47], size: [0.42, 0.30, 0.38], rotationY: -0.22, wrapColor: '#1b473a', ribbonColor: '#e5c689' },
+    { position: [-4.38, 0.074, -2.07], size: [0.40, 0.26, 0.36], rotationY: 0.45, wrapColor: '#d9ccb6', ribbonColor: '#9b2436' },
+    { position: [-4.07, 0.074, -3.06], size: [0.38, 0.29, 0.36], rotationY: 0.12, wrapColor: '#24476e', ribbonColor: '#dfb872' },
+    { position: [-3.03, 0.074, -3.06], size: [0.40, 0.25, 0.36], rotationY: -0.35, wrapColor: '#8d5932', ribbonColor: '#f0d8a8' },
+    // 3 larger statement gifts arranged naturally on the rug cleanly OUTSIDE the train track (r ≈ 2.01m >> 1.74m)
+    { position: [-2.28, 0.032, -0.78], size: [0.48, 0.38, 0.44], rotationY: 0.32, wrapColor: '#7a1c2b', ribbonColor: '#f0d8a8' },
+    { position: [-4.45, 0.032, -0.52], size: [0.46, 0.34, 0.42], rotationY: -0.28, wrapColor: '#7a1c2b', ribbonColor: '#e0bc74' },
+    { position: [-5.18, 0.032, -1.20], size: [0.42, 0.40, 0.38], rotationY: 0.48, wrapColor: '#1a4235', ribbonColor: '#dfb872' },
   ]);
   group.add(gifts.group);
 
-  const { trackGroup, trainPivot, trainHit } = createToyTrainTrack(1.52, brassMat);
+  const { trackGroup, trainPivot, trainHit } = createToyTrainTrack(1.58, brassMat);
   trackGroup.position.set(-3.55, 0.032, -2.35);
   group.add(trackGroup);
 
