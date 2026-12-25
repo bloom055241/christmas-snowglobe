@@ -5,8 +5,9 @@ import {
   createGiftWrapTexture,
   createHollyLeafGeometry,
   createMeltedCandleGeometry,
+  createNordicFrostedAlpinePineGeometry,
+  createPineNeedleMicroMaps,
   createSatinBowGeometry,
-  createSculptedCartoonPineGeometry,
   createSculptedPineconeGeometry,
 } from './craftGeometry';
 
@@ -814,38 +815,50 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     visualGroup.add(gift);
   }
 
-  // 5. Solid Sculpted Multi-Tier Scalloped Cartoon Pine Forest Ring (3 seeded archetypes)
+  // 5. Tall Slender Fairytale Nordic Frosted Alpine Pines (Reference B3, 3 seeded archetypes)
+  const pineMicroMaps = createPineNeedleMicroMaps();
   const pineArchetypes = [1, 2, 3].map((s) =>
-    createSculptedCartoonPineGeometry({
-      height: 2.18,
-      baseRadius: 0.72,
-      tiers: 6,
+    createNordicFrostedAlpinePineGeometry({
+      height: 2.52,
+      baseRadius: 0.62,
+      tiers: 8,
       seed: s,
+      mobileOptimized: isMobile,
     }),
   );
   const forestFoliageMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     vertexColors: true,
-    roughness: 0.76,
+    normalMap: pineMicroMaps.normalMap,
+    normalScale: new THREE.Vector2(0.62, 0.62),
+    roughnessMap: pineMicroMaps.roughnessMap,
+    roughness: 0.8,
     metalness: 0.03,
+    emissive: new THREE.Color('#091b14'),
+    emissiveIntensity: 0.22,
   });
   const forestSnowCapMat = new THREE.MeshStandardMaterial({
-    color: '#dceaf8',
-    roughness: 0.64,
+    color: '#ffffff',
+    vertexColors: true,
+    normalMap: snowNormal,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+    roughness: 0.58,
     metalness: 0.04,
+    emissive: new THREE.Color('#192c42'),
+    emissiveIntensity: 0.16,
   });
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#3b2416', roughness: 0.92 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#3c2619', roughness: 0.94 });
 
   // Harmoniously framed forest skyline (outside full 360° mobile & desktop camera orbit radius!)
   const treeCoords: Array<[number, number, number, number]> = [
     [-12.8, -14.0, 4.3, 1.1],
     [-9.2, -17.0, 3.6, 2.3],
     [-15.8, -10.8, 3.9, 3.5],
-    [-6.6, -18.6, 2.9, 4.1],
+    [-6.6, -18.6, 3.0, 4.1],
     [12.6, -14.2, 4.4, 4.7],
     [9.2, -16.8, 3.5, 5.9],
     [15.8, -10.6, 4.0, 7.1],
-    [6.8, -18.4, 3.0, 7.7],
+    [6.8, -18.4, 3.1, 7.7],
     [-18.4, -4.4, 4.2, 8.3],
     [18.4, -4.6, 4.1, 9.5],
     [-18.8, 3.4, 3.7, 10.7],
@@ -1000,6 +1013,8 @@ export function createOutdoorStage(isMobile = false): OutdoorStage {
     dispose() {
       snowBump.dispose();
       snowNormal.dispose();
+      pineMicroMaps.normalMap.dispose();
+      pineMicroMaps.roughnessMap.dispose();
       for (const arch of pineArchetypes) {
         arch.trunkGeo.dispose();
         arch.foliageGeo.dispose();
